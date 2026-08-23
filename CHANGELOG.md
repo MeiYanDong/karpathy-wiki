@@ -4,6 +4,11 @@
 
 - Include private `extensions/` resources in the durable synchronization allowlist.
 - Publish local extension resources before the maintenance entrypoint requires a clean pull.
+- Split Chinese queries into confidence surfaces and require substantial multi-part support.
+- Reject accidental n-gram, numeric-title, unsupported-attribute and question-scaffolding matches;
+  title, identifier and procedural signals can rank candidates but cannot bypass multi-part evidence.
+- Apply entity/residual checks corpus-wide and distinguish forbidden secret values from searchable
+  credential workflows.
 
 ## 3.0.0 - 2026-08-24
 

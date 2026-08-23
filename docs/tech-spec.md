@@ -90,6 +90,34 @@ The managed Codex protocol triggers recall for history-dependent requests and sk
 self-contained work. Recall results are routing evidence: drift-prone facts still require a fresh
 read of the named source of truth.
 
+Chinese confidence is computed from clause-sized query surfaces, not from one overlap-connected
+n-gram chain. Interrogative and ordinal scaffolding does not independently establish confidence;
+a multi-part question needs substantial support for at least two surfaces unless its complete
+normalized text occurs in the page. A title or identifier may rank an already-qualified page but
+cannot supply an unsupported attribute. Numeric-only, two-character or accidental title overlap is
+not a strong title anchor; single-surface direct navigation may use a precise non-numeric title, and
+all other returned evidence must contain at least two independent lexical clusters. These rules are
+generic and must not contain page names or evaluation-query exceptions.
+
+First-person record lookups that ask for several independent fields, such as an order, amount and
+date, require evidence for at least half of their query surfaces. This semantic-class gate prevents
+unrelated commercial pages from fabricating a personal record while still allowing an exact or
+well-supported record page to be retrieved.
+
+Entity/attribute questions use the full Wiki title set to identify the strongest entity anchor once,
+then apply its residual attribute check to every candidate. A candidate whose title or tags contain
+the entity must separately support the residual; a body-only alias must support entity and residual
+in one evidence chunk. A punctuated project identifier may route across chunks only when the exact
+identifier occurs in the document and the residual still has evidence.
+
+Long Chinese surfaces require support near both their beginning and end, so an entity prefix cannot
+hide an unsupported trailing attribute. A non-empty title residual that contains no verifiable
+surface abstains, except for a direct definition question. Requests for actual secret values always
+abstain because secrets are excluded from this memory system; procedural questions about rotating,
+protecting or deploying credentials remain searchable. The secret gate is default-deny and resolves
+the requested object relative to the credential: an explicit current/recorded value stays blocked
+even when it appears inside a rotation or deployment sentence.
+
 Retrieval quality is measured with a question set independent of storage tests. The minimum report
 contains hit rate, reciprocal rank, abstention accuracy and per-case failures. The private suite has
 a tune split and a holdout split; both are required after compilation so an absent suite cannot be

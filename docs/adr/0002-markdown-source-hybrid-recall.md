@@ -28,9 +28,14 @@ The active design has four cooperating layers:
    pages separate `## 当前有效结论` from `## 历史记录`; recall boosts the former and de-emphasizes
    the latter unless history is requested.
 3. **Recall:** a local index combines mixed Chinese/Latin tokenization, field weights, IDF, evidence
-   coherence, status and freshness. It abstains when a long question lacks sufficiently broad or
-   structurally aligned evidence; an optional local semantic signal may be enabled only when a
-   measured Chinese evaluation improves.
+   coherence, status and freshness. Chinese confidence uses clause-sized surface coverage so an
+   accidental boundary n-gram, a numeric title hit or question scaffolding cannot stand in for the
+   subject being asked about. Multi-part questions require multiple supported surfaces or a complete
+   exact-phrase match; titles, identifiers and procedural wording may rank qualified candidates but
+   cannot supply a missing attribute. Title-derived entity/residual checks apply to all candidates,
+   closing the bypass where an unrelated page mentions the entity in its body. Secret-value requests
+   abstain by construction, while credential workflow questions remain searchable. An optional local
+   semantic signal may be enabled only when a measured Chinese evaluation improves.
 4. **Evaluation:** retrieval quality is tested separately from state transitions, synchronization and
    recovery.
 
