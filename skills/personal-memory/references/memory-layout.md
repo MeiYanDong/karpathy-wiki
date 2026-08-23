@@ -1,0 +1,22 @@
+# Codex Memory 2.0 数据布局
+
+当前 source of truth 是私有 Git 数据仓库 `~/.codex/memories/`：
+
+```text
+captures/              未编译、processed、retry、failed 与失败状态
+wiki/                  编译后的长期知识图谱
+ledger/                编译动作账本
+CHECKPOINT.json         最近一次持久状态摘要
+compiler.json           唯一 active compiler 租约
+SCHEMA_VERSION          数据格式版本
+```
+
+`~/.codex/llm-wiki/` 保存本机部署副本、临时 job state、日志和 device id，不是跨电脑
+数据 source of truth。`~/.codex/llm-wiki/inbox` 仅是兼容软链接。
+
+顶层历史文件、`daily/`、`reviews/`、`products/`、`skills/`、`rollout_summaries/` 与
+`extensions/` 继续保存在私有仓库，作为旧记忆、索引和兼容资料；新增 capture 只写
+`captures/`，新增图谱页面只写 `wiki/`。
+
+新电脑先克隆公开代码仓库与私有数据仓库，再执行 `scripts/bootstrap.py`。普通电脑用
+`--mode reader`；只有通过明确 failover 才能取得 compiler 身份。

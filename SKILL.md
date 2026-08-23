@@ -1,117 +1,139 @@
 ---
-name: karpathy-wiki
-description: "Karpathy LLM Wiki 系统。人只负责喂原料，LLM 负责组织所有知识。支持四个指令：init（初始化）、ingest（收录内容）、health（健康检查）、query（提问）。触发场景：用户说 'wiki init'、'wiki ingest'、'wiki health'、'wiki query'，或直接粘贴 URL 并说要收录进 wiki。"
-user_invocable: true
-version: "1.0.0"
+name: llm-wiki
+description: "操作 Codex-only Memory 2.0：capture、compile、health、query、跨电脑 Git 同步、单写者切换和加密备份；不创建项目内 Wiki 分叉。"
+metadata:
+  version: "3.0.0"
 ---
 
-# karpathy-wiki
+# llm-wiki
 
-Karpathy 的核心思想：**人只决定谁的内容值得进来，LLM 负责写入和维护所有知识结构。**
+人决定什么值得进入长期记忆，Codex 负责捕获、编译、连接、查询和维护知识结构。
+只使用 Codex，不维护 Claude、`.claude`、Anthropic API 或其他 provider 入口。
 
-wiki 由三层组成：
-- `raw/`：原始素材，平铺存放，文件名带来源和日期
-- `pages/`：LLM 编译的知识图谱，文件名 = 中文 H1 标题
-- 三个脚本：`compile.py` / `health_check.py` / `query.py`
+## 唯一活跃架构
 
-`$CLAUDE_SKILL_DIR` 指向本 skill 目录，脚本在 `$CLAUDE_SKILL_DIR/scripts/` 下。
+```text
+公开 llm-wiki 代码仓库
+  ├─ runtime / bootstrap / tests / docs
+  └─ personal-memory Skill
 
----
+私有 codex-memory-vault 数据仓库
+  ├─ captures/ → 唯一 active compiler → wiki/
+  └─ ledger/ + checkpoint + compiler lease
 
-## 指令：init
-
-**触发**：用户说 `wiki init` 或 `初始化 wiki`
-
-**执行**：
-1. 在当前项目目录下创建 `wiki/raw/` 和 `wiki/pages/`
-2. 从 skill 目录复制三个脚本到 `wiki/`：
-   ```bash
-   mkdir -p wiki/raw wiki/pages
-   cp "$CLAUDE_SKILL_DIR/scripts/compile.py" wiki/
-   cp "$CLAUDE_SKILL_DIR/scripts/health_check.py" wiki/
-   cp "$CLAUDE_SKILL_DIR/scripts/query.py" wiki/
-   ```
-3. 告知用户：wiki 已就绪，可以开始收录内容
-
----
-
-## 指令：ingest
-
-**触发**：用户粘贴 URL 并说要收录，或说 `wiki ingest <URL>`
-
-**完整流程**：
-
-### 第一步：抓取内容
-用 Jina 抓取（`https://r.jina.ai/` + URL），提取标题、作者、正文。
-若 Jina 失败（需登录等），告知用户。
-
-### 第二步：判断合并还是新建
-扫描 `wiki/pages/` 下所有 `.md` 文件：
-- 读取每个页面的 `# 标题` 和 `## 相关条目`
-- 判断新内容是否与某个已有页面**高度重叠**（核心概念相同）
-- **高度重叠**：合并进已有页面，在原文适当位置补充增量内容
-- **新角度**：新建页面
-
-判断原则：宁可合并，不要制造重复节点。同一个人的同一个主题，永远合并。
-
-### 第三步：写入 raw/
-文件名格式：`YYYY-MM-DD-来源标识-简短描述.md`
-内容包含：来源、链接、收录日期、原文要点
-
-### 第四步：生成或更新 pages/
-**新建页面**时：
-- 第一行：`# 中文标题`（文件名与此完全一致）
-- 正文提炼核心知识（200-400字），用 `[[双括号]]` 标注关键概念（中文）
-- 来源作者用 `[[作者名]]` 格式
-- 底部：`## 来源` 和 `## 相关条目`
-- raw 文件引用用反引号，不用 `[[]]`
-
-**合并进已有页面**时：
-- 在最相关的章节补充新内容
-- 在 `## 来源` 里追加新来源
-- 在 `## 相关条目` 里追加新链接（如有）
-
-### 第五步：汇报
-告知用户：
-- 新建了哪个页面，或合并进了哪个页面
-- 这篇与已有哪些页面产生了连接（`[[链接]]`）
-- 如有发现跨域洞察，主动点出
-
----
-
-## 指令：health
-
-**触发**：用户说 `wiki health` 或 `健康检查`
-
-**执行**：
-```bash
-cd wiki && python health_check.py --dry-run
-```
-列出所有被 `[[引用]]` 但没有对应页面的概念节点，询问用户是否生成。
-确认后执行：
-```bash
-cd wiki && python health_check.py
+可选 restic 加密快照 → 用户选择的异地存储
 ```
 
----
+本机默认路径：
 
-## 指令：query
+- `~/.codex/memories/`：私有数据仓库，跨电脑 source of truth。
+- `~/.codex/llm-wiki/scripts/`：从公开仓库部署的运行时。
+- `~/.codex/llm-wiki/inbox/`：指向 `memories/captures/` 的兼容软链接。
+- `~/.agents/skills/llm-wiki/` 与 `personal-memory/`：Codex Skills。
 
-**触发**：用户说 `wiki query` 或 `问 wiki` 或直接提问并说"从 wiki 里找"
+## 指令路由
 
-**执行**：
+### `wiki init` / 新电脑恢复
+
+先克隆公开代码仓库和私有数据仓库，再运行公开仓库中的：
+
 ```bash
-cd wiki && python query.py "用户的问题"
+python3 scripts/bootstrap.py --mode reader
+python3 ~/.codex/llm-wiki/scripts/doctor.py --mode reader --json
 ```
-或直接读取 `wiki/pages/` 下所有文件，在上下文中回答。
 
----
+普通新电脑默认 reader：可以查询和捕获，不得编译。要切换唯一编译机，必须执行
+`scripts/failover.py --confirm TAKEOVER --reason "..."`，不能直接改 `compiler.json`。
 
-## 核心规则（每次操作必须遵守）
+### `wiki ingest` / “收录进 Wiki”
 
-1. **人不创建页面**：所有页面由 LLM 生成，不让用户点击链接创建空文件
-2. **文件名 = H1 标题**：中文，保持完全一致，Obsidian 反向链接才能生效
-3. **`[[链接]]` 只用于概念和人物节点**：raw 文件引用用反引号
-4. **合并优先于新建**：同一主题不制造重复节点
-5. **来源作者用 `[[]]`**：让人物节点成为图谱中的汇聚点
-6. **发现跨域连接时主动点出**：这是 wiki 最有价值的输出
+1. 先读取项目、代码、原文或当前来源，不从旧摘要伪造事实。
+2. 应用 `$personal-memory` 的字段化准入；没有明确 `decision_use` 就跳过。
+3. 写入 `~/.codex/memories/captures/YYYY-MM-DD-HHMMSS-<slug>.md`。
+4. 用 `memory_sync.py publish --path <capture>` 推送这个明确文件。
+5. 只把 push 成功称为“已跨电脑同步”；默认等待定时编译。
+
+### `wiki compile`
+
+只有 active compiler 可以执行：
+
+```bash
+/bin/zsh ~/.codex/llm-wiki/scripts/run_memory_maintenance.sh
+```
+
+读取 job state 与 manifest。对每个未处理 capture 读取相关 Wiki 和必要的当前 source
+of truth，明确选择 `skip`、`create` 或 `merge`。先完成 Wiki 编辑，再运行：
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/compile.py mark-processed <capture> \
+  --decision <skip|create|merge> \
+  --summary "<short-summary>" \
+  --target-page "<page.md>"
+```
+
+`skip` 不传 target；`create/merge` 至少传一个实际存在的目标页。无法安全处理时：
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/compile.py isolate <capture> \
+  --to <retry|failed> --reason "<reason>"
+```
+
+脚本只允许移动当前 job 已选择且尚未处理的 Markdown capture；不得传任意路径。
+完成后必须确认 job complete，并把 durable data 推送私库。
+
+### `wiki health`
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/health_check.py --dry-run --json
+```
+
+这是只读检查。报告 missing link、orphan 和文件名/H1 不一致；不自动制造薄页面。
+
+### `wiki query`
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/query.py "<问题>"
+```
+
+辅助脚本只做本地候选召回。Codex 读取候选全文后回答，区分 Wiki 记录、当前 source
+of truth 与推断；可能漂移的项目事实必须回查当前代码或运行收据。
+
+### `wiki sync`
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/memory_sync.py status
+python3 ~/.codex/llm-wiki/scripts/memory_sync.py pull
+```
+
+发布时只允许显式 durable 路径，并在 commit 前运行高置信秘密扫描。编译机发布完整状态
+需增加 `--all-durable --require-active-compiler`。
+
+### `wiki backup` / `wiki restore`
+
+restic 密码只能通过权限为 `0600` 的 `RESTIC_PASSWORD_FILE` 提供。配置
+`RESTIC_REPOSITORY` 后运行：
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/restic_backup.py backup
+python3 ~/.codex/llm-wiki/scripts/restic_backup.py check
+python3 ~/.codex/llm-wiki/scripts/restic_backup.py restore --snapshot latest --target <empty-dir>
+```
+
+没有实际 snapshot 与 `check` 收据时，不得称为备份已生效。恢复必须落到新的空目录，
+经 doctor/哈希校验后再切换，不能原地覆盖活跃数据。
+
+## Capture 与页面规则
+
+- capture 是压缩后的确认事实，不是会话流水账或短期 todo。
+- 保存原因、影响、source of truth 与刷新规则。
+- 页面文件名与 H1 保持一致；同一主题合并优先。
+- `[[链接]]` 只用于确实应成为独立页面的概念。
+- processed、ledger 与 automation memory 是运行收据，不因当前口径变化批量改写。
+
+## 完成边界
+
+- 写入 capture：本地捕获完成。
+- 私库 push：跨电脑同步完成。
+- job complete + Wiki 更新 + push：编译完成。
+- restic snapshot + check：加密备份完成。
+- doctor：只证明被检查项目当前通过，不替代远端 readback。
