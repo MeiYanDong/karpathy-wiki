@@ -32,7 +32,8 @@ outcome verified by tests.
 ## Synchronization protocol
 
 1. Capture writers publish the exact newly created file.
-2. The active compiler starts with a clean data repo and fast-forward-only pull.
+2. The active compiler secret-scans and publishes local `extensions/` changes, then requires a
+   clean data repo and performs a fast-forward-only pull.
 3. It prepares one bounded job, edits Wiki pages, records every capture transition and reaches
    `complete`.
 4. It runs health/doctor, stages the durable allowlist (including `extensions/`), scans secrets,

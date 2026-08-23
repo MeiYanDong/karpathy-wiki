@@ -12,6 +12,7 @@ PROCESSED_DIR="$CAPTURES_DIR/processed"
 RETRY_DIR="$CAPTURES_DIR/retry"
 FAILED_DIR="$CAPTURES_DIR/failed"
 WIKI_DIR="$DATA_ROOT/wiki"
+EXTENSIONS_DIR="$DATA_ROOT/extensions"
 TMP_BASE="$RUNTIME_ROOT/tmp"
 LOG_DIR="$RUNTIME_ROOT/logs"
 LOG_FILE="$LOG_DIR/memory-maintenance.log"
@@ -89,6 +90,12 @@ if [[ "${1:-}" == "--dry-run" ]]; then
 fi
 
 if [[ "${MEMORY_SKIP_SYNC:-0}" != "1" ]]; then
+  if [[ -d "$EXTENSIONS_DIR" ]]; then
+    "$PYTHON_BIN" "$SCRIPTS_DIR/memory_sync.py" publish \
+      --path "$EXTENSIONS_DIR" \
+      --require-active-compiler \
+      --message "memory: sync extension preflight"
+  fi
   "$PYTHON_BIN" "$SCRIPTS_DIR/memory_sync.py" pull --require-active-compiler
 fi
 

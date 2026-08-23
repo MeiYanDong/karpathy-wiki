@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +82,79 @@ def test_sync_publishes_allowlisted_extension_resource(
     )
     assert published.returncode == 0, published.stderr
     assert published.stdout == "# Private observation summary\n"
+
+
+def test_maintenance_publishes_extension_before_clean_pull(tmp_path: Path) -> None:
+    codex = tmp_path / "codex"
+    data = codex / "memories"
+    agents = tmp_path / "agents"
+    remote = tmp_path / "memory-remote.git"
+    data.mkdir(parents=True)
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+
+    bootstrap = subprocess.run(
+        [
+            "python3",
+            str(REPO_ROOT / "scripts" / "bootstrap.py"),
+            "--codex-home",
+            str(codex),
+            "--agents-home",
+            str(agents),
+            "--data-root",
+            str(data),
+            "--mode",
+            "compiler",
+        ],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert bootstrap.returncode == 0, bootstrap.stderr
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+
+    resource = data / "extensions" / "skysight" / "resources" / "summary.md"
+    resource.parent.mkdir(parents=True)
+    resource.write_text("# Generated before maintenance\n", encoding="utf-8")
+    env = os.environ.copy()
+    env.update(
+        {
+            "MEMORY_DATA_ROOT": str(data),
+            "MEMORY_RUNTIME_ROOT": str(codex / "llm-wiki"),
+            "MEMORY_PYTHON": sys.executable,
+        }
+    )
+
+    maintenance = subprocess.run(
+        ["/bin/zsh", str(codex / "llm-wiki" / "scripts" / "run_memory_maintenance.sh")],
+        check=False,
+        text=True,
+        capture_output=True,
+        env=env,
+    )
+
+    assert maintenance.returncode == 0, maintenance.stderr
+    assert "memory_sync=published" in maintenance.stdout
+    assert "memory_sync=pulled_ff_only" in maintenance.stdout
+    assert git(data, "status", "--porcelain=v1").stdout == ""
+    published = subprocess.run(
+        ["git", "--git-dir", str(remote), "show", "main:extensions/skysight/resources/summary.md"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert published.returncode == 0, published.stderr
+    assert published.stdout == "# Generated before maintenance\n"
 
 
 def test_secret_scanner_reports_rule_but_not_value(tmp_path: Path) -> None:
