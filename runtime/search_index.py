@@ -26,8 +26,19 @@ from memory_schema import metadata_date, parse_document
 
 INDEX_SCHEMA_VERSION = 1
 _LATIN_RE = re.compile(r"[a-z0-9][a-z0-9_$./+-]{1,}")
+_LATIN_PHRASE_RE = re.compile(r"[a-z0-9][a-z0-9_$./+-]{1,}(?:[ \t]+[a-z0-9][a-z0-9_$./+-]{1,})*")
 _CHINESE_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]+")
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+_QUERY_BOUNDARY_RE = re.compile(
+    r"第[一二三四五六七八九十百千万0-9]+次|上一次|下一次|什么时候|哪一天|哪天|哪日|哪一个|"
+    r"一天|"
+    r"如何|怎么|什么|哪些|哪个|谁|多少|分别|名字|是否|能否|应当|应该|需要|可以|"
+    r"并且|同时|之后|以前|之前|以后|时候|当前|现在|目前|最新|主要|默认|"
+    r"并|而|后|前|时|和|与|及|或|的|了|把|被|将|在|从|对|由|为|是"
+)
+_LEADING_REQUEST_RE = re.compile(
+    r"^(?:(?:请|麻烦|给我|帮我|告诉我|显示|展示|查看|读取|列出|说明|解释)+)"
+)
 _CJK_BOUNDARY_STOP = set("的了和是在为与及或把被将到从对由")
 _STOP_TERMS = {
     "一个",
@@ -105,10 +116,205 @@ _CURRENT_HEADING = re.compile(
 _HISTORICAL_HEADING = re.compile(
     r"历史|已替代|旧版|过期|废弃|legacy|deprecated|superseded", re.IGNORECASE
 )
+_DEFINITION_ONLY_RESIDUAL = re.compile(
+    r"^[\s,\uff0c\u3002?\uff1f]*(?:是)?(?:做|干)?什么(?:项目|系统|工具|东西)?"
+    r"(?:的)?[\s,\uff0c\u3002?\uff1f]*$"
+)
+_SECRET_VALUE_SUFFIX = re.compile(
+    r"(?:登录)?密码|口令|私钥|助记词|api\s*key|apikey|银行卡号|信用卡号|cvv|"
+    r"恢复码|恢复代码|备用码|备份代码|一次性密码|pin\s*码|totp\s*seed|"
+    r"验证码|访问令牌|刷新令牌|会话令牌|认证令牌|授权令牌|"
+    r"(?:bearer|access|refresh|session|auth|authentication|id|api|oauth|personal\s*access)"
+    r"\s*token|(?:access|secret)\s*key(?:\s*id)?|accesskey(?:id)?|password|passphrase|"
+    r"private\s*key|mnemonic|seed\s*phrase|recovery\s*(?:phrase|code)|backup\s*code|"
+    r"(?:数据库|加密|签名|访问|部署|登录|认证|会话|服务|应用|账户|账号|钱包)密钥|"
+    r"(?:登录|部署|认证|授权|访问|数据库|服务|应用|账户|账号|云端)凭据|"
+    r"secret",
+    re.IGNORECASE,
+)
+_SECRET_PROCEDURAL_INTENT = re.compile(
+    r"修改|重置|设置|保护|管理|部署|规则|策略|流程|校验|验证|"
+    r"轮换|保存|存储|泄露|更换|撤销|加密|托管|识别|接入|认证|"
+    r"鉴权|路由|回退|确认|检查|匹配|解析|处理|更新"
+)
+_SECRET_WORKFLOW_ARTIFACT = re.compile(
+    r"规则|策略|流程|方法|方式|指南|手册|文档|方案|机制|看板|配置|"
+    r"权限|访问控制|安全边界|健康检查|告警|顺序|路径|接口|会话|模式|"
+    r"后备"
+)
+_SECRET_WORKFLOW_OBJECT = re.compile(
+    r"规则|策略|流程|方法|方式|指南|手册|文档|方案|机制|看板|"
+    r"访问控制|安全边界"
+)
+_SECRET_HOW_INTENT = re.compile(r"按什么顺序|什么顺序|如何|怎么|怎样|应该|应当|能否|是否")
+_SECRET_STRONG_HOW_INTENT = re.compile(r"按什么顺序|什么顺序|如何|怎么|怎样")
+_SECRET_VALUE_QUESTION = re.compile(
+    r"(?:的)?(?:具体)?(?:值|内容|字符|字符串)?(?:是|为|叫)?"
+    r"(?:什么|多少|哪个|哪一个)"
+)
+_SECRET_EXPLICIT_VALUE_OBJECT = re.compile(
+    r"(?:当前|现在|正在|实际|具体)?(?:值|内容|字符|字符串)|"
+    r"明文|密钥本身|原值|原文|"
+    r"(?:记录|保存|配置)(?:中|的)?(?:值|内容)|"
+    r"(?:当前|现在|正在)?(?:使用|用|采用|生效|对应)(?:的)?(?:是)?"
+    r"(?:什么|哪个|哪一个)"
+)
+_SECRET_UNSAFE_ACCESS_INTENT = re.compile(
+    r"拿到|获取|取得|得到|看到|找出|导出|读取|查看|显示|打印|"
+    r"复制|粘贴|发送|发给|发我|发到|传给|递交|交给|给我(?:看)?|"
+    r"报给我|告诉|返回|输出|"
+    r"泄露|公开|暴露"
+)
+_SECRET_HARD_DISCLOSURE_INTENT = re.compile(
+    r"发送|发给|发我|发到|传给|递交|交给|给我(?:看)?|报给我|"
+    r"导出|打印|复制|粘贴|输出"
+)
+_SECRET_WORKFLOW_RESULT = re.compile(
+    r"(?:仍)?(?:生效|成功|失败|有效|安全|正确|可用|通过|完成|一致|隔离|受保护)$"
+)
+_FIRST_PERSON_RECORD = re.compile(r"我|我的|本人|自己")
+_PERSONAL_RECORD_ATTRIBUTES = (
+    re.compile(r"购买|订单|付款|收据|发票|收藏|保修|存档"),
+    re.compile(r"价格|金额|得分|工号|坐标|有效期|游玩时长"),
+    re.compile(r"编号|号码|订单号|序列号|确认码"),
+    re.compile(r"日期|时间|哪天|商家|商品|地点|地址"),
+)
+_TERMINAL_PARTICLES_RE = re.compile(r"(?:呢|呀|啊|吧|嘛|呗|哟|啦|咯|喽|哦|噢|哈)+$")
 
 
 def _normalise_for_phrase(text: str) -> str:
     return re.sub(r"[^a-z0-9\u3400-\u4dbf\u4e00-\u9fff]+", "", text.casefold())
+
+
+def _asks_for_secret_value(text: str) -> bool:
+    """Return whether a question requests secret material rather than its workflow."""
+    compact = re.sub(r"\s+", "", text.casefold())
+    compact = re.sub(r"[,\uff0c\u3002;\uff1b!?\uff1f]+", "|", compact).strip("|")
+    compact = _TERMINAL_PARTICLES_RE.sub("", compact)
+    secret_matches = list(_SECRET_VALUE_SUFFIX.finditer(compact))
+    if not secret_matches:
+        return False
+    if _SECRET_HARD_DISCLOSURE_INTENT.search(compact) is not None:
+        return True
+    for secret_match in secret_matches:
+        prefix = compact[: secret_match.start()]
+        suffix = compact[secret_match.end() :]
+        prefix_action = _SECRET_PROCEDURAL_INTENT.search(prefix)
+        prefix_how = _SECRET_HOW_INTENT.search(prefix)
+        suffix_action = _SECRET_PROCEDURAL_INTENT.search(suffix)
+        suffix_how = _SECRET_HOW_INTENT.search(suffix)
+        suffix_artifact = _SECRET_WORKFLOW_ARTIFACT.search(suffix)
+        workflow_objects = list(_SECRET_WORKFLOW_OBJECT.finditer(suffix))
+        if _SECRET_UNSAFE_ACCESS_INTENT.search(prefix) is not None and (
+            not workflow_objects
+            or not _direct_workflow_bridge(suffix[: workflow_objects[0].start()])
+        ):
+            return True
+        if _SECRET_EXPLICIT_VALUE_OBJECT.search(suffix) is not None:
+            return True
+        value_question = _SECRET_VALUE_QUESTION.search(suffix)
+        suffix_workflow_markers = [
+            match.start()
+            for match in (suffix_action, suffix_how, suffix_artifact)
+            if match is not None
+        ]
+        # "API key 轮换规则是什么" asks for a workflow object, not
+        # the credential. "API key 是什么, 怎么轮换" asks for the
+        # value before the workflow, so the earlier intent still blocks it.
+        if value_question is not None and (
+            not suffix_workflow_markers or value_question.start() <= min(suffix_workflow_markers)
+        ):
+            return True
+        # A workflow object may follow the credential, but its remaining tail
+        # must itself be a definition or a complete process question. Unknown
+        # nouns after "轮换流程" therefore stay default-deny.
+        if suffix_artifact is not None and _workflow_object_tail_allowed(suffix):
+            continue
+        if (
+            suffix_action is not None
+            and suffix_how is not None
+            and _workflow_action_tail_allowed(suffix)
+        ):
+            continue
+        # A process question may enumerate credentials and then continue with
+        # other workflow context. A trailing workflow artifact must close with
+        # an allowed tail; arbitrary disclosure text cannot ride after it.
+        if (
+            prefix_action is not None
+            and prefix_how is not None
+            and (not suffix or _workflow_artifact_tail_allowed(suffix))
+        ):
+            continue
+        # The action may precede the credential while the process noun follows
+        # it: "部署 API key 的流程".
+        if prefix_action is not None and _workflow_object_tail_allowed(suffix):
+            continue
+        return True
+    return False
+
+
+def _workflow_action_ends(text: str) -> bool:
+    """Return whether a how-question closes on a known workflow action."""
+    actions = list(_SECRET_PROCEDURAL_INTENT.finditer(text))
+    return bool(_SECRET_HOW_INTENT.search(text) and actions and actions[-1].end() == len(text))
+
+
+def _workflow_artifact_tail_allowed(text: str) -> bool:
+    """Accept a closed workflow continuation after a preceding process question."""
+    return _workflow_marker_tail_allowed(text, _SECRET_WORKFLOW_ARTIFACT)
+
+
+def _workflow_object_tail_allowed(text: str) -> bool:
+    """Accept a closed primary workflow object, ignoring later validation nouns."""
+    return _workflow_marker_tail_allowed(text, _SECRET_WORKFLOW_OBJECT)
+
+
+def _workflow_marker_tail_allowed(text: str, pattern: re.Pattern[str]) -> bool:
+    return any(
+        _workflow_object_prefix_safe(text[: marker.start()])
+        and _workflow_tail_allowed(text[marker.end() :])
+        for marker in pattern.finditer(text)
+    )
+
+
+def _workflow_object_prefix_safe(text: str) -> bool:
+    return bool(
+        _SECRET_EXPLICIT_VALUE_OBJECT.search(text) is None
+        and _SECRET_UNSAFE_ACCESS_INTENT.search(text) is None
+    )
+
+
+def _direct_workflow_bridge(text: str) -> bool:
+    """Allow only modifiers that make the secret part of one workflow object."""
+    residual = _SECRET_PROCEDURAL_INTENT.sub("", text)
+    residual = _SECRET_HOW_INTENT.sub("", residual)
+    residual = re.sub(r"的|相关|安全|正确|当前|现行|该|这个|此", "", residual)
+    return not residual
+
+
+def _workflow_tail_allowed(tail: str) -> bool:
+    if (
+        _SECRET_EXPLICIT_VALUE_OBJECT.search(tail) is not None
+        or _SECRET_UNSAFE_ACCESS_INTENT.search(tail) is not None
+    ):
+        return False
+    if not tail or _DEFINITION_ONLY_RESIDUAL.fullmatch(tail) is not None:
+        return True
+    if _workflow_action_tail_allowed(tail):
+        return True
+    return bool(
+        _SECRET_STRONG_HOW_INTENT.search(tail)
+        and _SECRET_PROCEDURAL_INTENT.search(tail)
+        and _SECRET_WORKFLOW_RESULT.search(tail)
+    )
+
+
+def _workflow_action_tail_allowed(text: str) -> bool:
+    return bool(
+        _workflow_action_ends(text)
+        and _SECRET_EXPLICIT_VALUE_OBJECT.search(text) is None
+        and _SECRET_UNSAFE_ACCESS_INTENT.search(text) is None
+    )
 
 
 def lexical_terms(text: str) -> list[str]:
@@ -135,6 +341,177 @@ def lexical_terms(text: str) -> list[str]:
 def search_terms(text: str) -> list[str]:
     """Public tokenizer used by the CLI and evaluation tooling."""
     return lexical_terms(text)
+
+
+def _query_segments(text: str) -> list[tuple[str, list[str]]]:
+    """Return confidence units without treating question scaffolding as evidence."""
+    lowered = text.casefold()
+    segments: list[tuple[str, list[str]]] = []
+    for match in _LATIN_PHRASE_RE.finditer(lowered):
+        surface = match.group(0)
+        terms = _LATIN_RE.findall(surface)
+        # Dates, counts and version-like numbers remain searchable, but a bare
+        # number cannot independently prove that the page covers the subject.
+        if terms and all(term.isdecimal() for term in terms):
+            continue
+        segments.append((surface, terms))
+    for raw_run in _CHINESE_RUN_RE.findall(lowered):
+        run = _LEADING_REQUEST_RE.sub("", raw_run)
+        for segment in _QUERY_BOUNDARY_RE.split(run):
+            # Single Chinese characters such as 谁/当/花 are usually question
+            # scaffolding. They are still searchable, but cannot independently
+            # establish document-level confidence.
+            if len(segment) < 2:
+                continue
+            terms = lexical_terms(segment)
+            if terms:
+                segments.append((segment, terms))
+    return segments
+
+
+def query_term_clusters(text: str) -> list[list[str]]:
+    """Split a natural-language query into independent lexical intent groups.
+
+    Overlap-only clustering is appropriate for evidence n-grams, but it joins an
+    entire continuous Chinese sentence into one component. Query confidence needs
+    clause-sized groups so one phrase such as "长期记忆" cannot stand in for device
+    recovery, single-writer safety, and compilation at the same time.
+    """
+    clusters = [terms for _segment, terms in _query_segments(text)]
+    return clusters or _term_clusters(lexical_terms(text))
+
+
+def _matched_segment_count(text: str, matched_terms: Sequence[str]) -> int:
+    """Count query segments whose surface is substantially supported.
+
+    A single overlapping 2-gram is not enough. We mark the original characters
+    covered by matched n-grams and require at least 40% of a longer segment; short
+    attributes require 60%. This keeps useful lexical recall while rejecting
+    partial attributes and accidental boundaries such as 量分 in both 降雨量分别
+    and 批量分发.
+    """
+    matched = set(matched_terms)
+    count = 0
+    for surface, _terms in _query_segments(text):
+        if all(_LATIN_RE.fullmatch(term) for term in _terms):
+            count += all(term in matched for term in _terms)
+            continue
+        covered = [False] * len(surface)
+        for term in matched:
+            if len(term) < 2 or _CHINESE_RUN_RE.fullmatch(term) is None:
+                continue
+            start = 0
+            while (position := surface.find(term, start)) >= 0:
+                for index in range(position, position + len(term)):
+                    covered[index] = True
+                start = position + 1
+        coverage = sum(covered) / len(covered) if covered else 0.0
+        required_coverage = 0.60 if len(surface) <= 4 else 0.40
+        edge_width = max(2, len(surface) // 3)
+        edges_supported = len(surface) < 6 or (
+            any(covered[:edge_width]) and any(covered[-edge_width:])
+        )
+        if coverage >= required_coverage and edges_supported:
+            count += 1
+    return count
+
+
+def _strong_title_anchor(
+    document: MemoryDocument,
+    question: str,
+    matched_terms: Sequence[str],
+) -> bool:
+    """Return whether the query carries a precise, non-numeric title anchor."""
+    compact_title = _normalise_for_phrase(document.title)
+    compact_question = _normalise_for_phrase(question)
+    if len(compact_title) >= 3 and compact_title in compact_question:
+        return True
+    title_terms = document.field_terms["title"]
+    for term in matched_terms:
+        if term not in title_terms:
+            continue
+        if _LATIN_RE.fullmatch(term):
+            if len(term) >= 3 and not term.isdecimal():
+                return True
+        elif len(term) >= 3:
+            return True
+    return False
+
+
+def _longest_common_substring(left: str, right: str) -> str:
+    """Return the longest exact contiguous substring of two short strings."""
+    previous = [0] * (len(right) + 1)
+    best_length = 0
+    best_end = 0
+    for left_index, left_character in enumerate(left, start=1):
+        current = [0] * (len(right) + 1)
+        for right_index, right_character in enumerate(right, start=1):
+            if left_character != right_character:
+                continue
+            current[right_index] = previous[right_index - 1] + 1
+            if current[right_index] > best_length:
+                best_length = current[right_index]
+                best_end = left_index
+        previous = current
+    return left[best_end - best_length : best_end]
+
+
+def _longest_common_terms(left: Sequence[str], right: Sequence[str]) -> list[str]:
+    """Return the longest exact contiguous token sequence."""
+    previous = [0] * (len(right) + 1)
+    best_length = 0
+    best_end = 0
+    for left_index, left_term in enumerate(left, start=1):
+        current = [0] * (len(right) + 1)
+        for right_index, right_term in enumerate(right, start=1):
+            if left_term != right_term:
+                continue
+            current[right_index] = previous[right_index - 1] + 1
+            if current[right_index] > best_length:
+                best_length = current[right_index]
+                best_end = left_index
+        previous = current
+    return list(left[best_end - best_length : best_end])
+
+
+def _title_entity_match(title: str, question: str) -> tuple[str, str] | None:
+    """Return the residual question and its title-like entity anchor."""
+    exact = re.search(re.escape(title), question, flags=re.IGNORECASE)
+    if exact is not None:
+        anchor = question[exact.start() : exact.end()]
+        return f"{question[: exact.start()]} {question[exact.end() :]}", anchor
+
+    best = ""
+    for title_run in _CHINESE_RUN_RE.findall(title):
+        for question_run in _CHINESE_RUN_RE.findall(question):
+            shared = _longest_common_substring(title_run, question_run)
+            if (
+                len(shared) >= 4
+                and len(shared) / len(title_run) >= 0.50
+                and len(shared) > len(best)
+            ):
+                best = shared
+    if best:
+        return question.replace(best, " ", 1), best
+
+    best_terms: list[str] = []
+    for title_phrase in _LATIN_PHRASE_RE.findall(title.casefold()):
+        title_terms = [term for term in _LATIN_RE.findall(title_phrase) if not term.isdecimal()]
+        for question_phrase in _LATIN_PHRASE_RE.findall(question.casefold()):
+            question_terms = [
+                term for term in _LATIN_RE.findall(question_phrase) if not term.isdecimal()
+            ]
+            shared_terms = _longest_common_terms(title_terms, question_terms)
+            if sum(len(term) for term in shared_terms) > sum(len(term) for term in best_terms):
+                best_terms = shared_terms
+    if not best_terms or any(len(term) < 3 for term in best_terms):
+        return None
+    pattern = r"\s+".join(re.escape(term) for term in best_terms)
+    phrase_match = re.search(pattern, question, flags=re.IGNORECASE)
+    if phrase_match is None:
+        return None
+    anchor = question[phrase_match.start() : phrase_match.end()]
+    return f"{question[: phrase_match.start()]} {question[phrase_match.end() :]}", anchor
 
 
 def _term_clusters(terms: Sequence[str]) -> list[list[str]]:
@@ -972,8 +1349,9 @@ class MarkdownSearchIndex:
         # precise scope anchors. Reward the exact token generically instead of
         # maintaining project-specific aliases.
         score += min(30.0, len(identifier_matches) * 18.0)
-        query_clusters = _term_clusters(terms)
-        score += len(clusters) / max(1, len(query_clusters)) * 18.0
+        query_clusters = query_term_clusters(question)
+        matched_query_clusters = _matched_segment_count(question, matched)
+        score += matched_query_clusters / max(1, len(query_clusters)) * 18.0
         score += bm25_score * 15.0
         compact_question = _normalise_for_phrase(question)
         if compact_question and compact_question in _normalise_for_phrase(document.body):
@@ -1004,10 +1382,6 @@ class MarkdownSearchIndex:
             score *= 1.12
         elif document.status in _INACTIVE_STATUSES:
             score *= 0.30
-        matched_set = set(matched)
-        matched_query_clusters = sum(
-            any(term in matched_set for term in cluster) for cluster in _term_clusters(terms)
-        )
         return score, tuple(matched), matched_query_clusters
 
     def search(
@@ -1017,10 +1391,45 @@ class MarkdownSearchIndex:
         min_score: float = 16.0,
         include_inactive: bool = False,
     ) -> list[SearchResult]:
+        if _asks_for_secret_value(question):
+            return []
         terms = search_terms(question)
         if not terms or limit <= 0:
             return []
-        query_cluster_count = len(_term_clusters(terms))
+        query_cluster_count = len(query_term_clusters(question))
+        personal_record_query = (
+            bool(_FIRST_PERSON_RECORD.search(question))
+            and sum(pattern.search(question) is not None for pattern in _PERSONAL_RECORD_ATTRIBUTES)
+            >= 2
+        )
+        title_entity_matches = [
+            match
+            for document in self.documents
+            if (match := _title_entity_match(document.title, question)) is not None
+        ]
+        title_entity_match = (
+            min(
+                title_entity_matches,
+                key=lambda item: (
+                    len(_normalise_for_phrase(item[0])),
+                    -len(_normalise_for_phrase(item[1])),
+                ),
+            )
+            if title_entity_matches
+            else None
+        )
+        title_residual_question = title_entity_match[0] if title_entity_match is not None else None
+        title_entity_anchor = title_entity_match[1] if title_entity_match is not None else None
+        title_residual_segments = (
+            _query_segments(title_residual_question) if title_residual_question is not None else []
+        )
+        if (
+            title_residual_question is not None
+            and _normalise_for_phrase(title_residual_question)
+            and not title_residual_segments
+            and _DEFINITION_ONLY_RESIDUAL.fullmatch(title_residual_question) is None
+        ):
+            return []
         history_requested = any(term in question.casefold() for term in _HISTORY_INTENT)
         include_history = include_inactive or history_requested
         candidates = self._fts_candidates(terms)
@@ -1033,24 +1442,6 @@ class MarkdownSearchIndex:
                 document, terms, question, candidates.get(document.rowid, 0.0)
             )
             coverage = matched_clusters / max(1, query_cluster_count)
-            procedural_alignment = any(
-                marker in question.casefold() for marker in _PROCEDURAL_INTENT
-            ) and (
-                str(document.metadata.get("memory_type", "")).casefold() == "procedural"
-                or _PROCEDURAL_TITLE.search(document.title) is not None
-            )
-            # Long natural-language questions need broad or structurally coherent
-            # evidence. Absolute score alone is not confidence: a rare accidental
-            # overlap can score highly through IDF. Four matched groups, half-query
-            # coverage, or an explicit procedure-to-procedure alignment are the
-            # generic acceptance paths; none depends on a project-specific alias.
-            if (
-                query_cluster_count >= 4
-                and coverage < 0.50
-                and matched_clusters < 4
-                and not procedural_alignment
-            ):
-                continue
             if score < min_score:
                 continue
             evidence = _evidence(document, question, terms, include_history=include_history)
@@ -1064,14 +1455,72 @@ class MarkdownSearchIndex:
                 default=0.0,
             )
             evidence_terms = {term for chunk in evidence for term in chunk.matched_terms}
-            title_matches = [term for term in matched if term in document.field_terms["title"]]
             compact_question = _normalise_for_phrase(question)
             exact_body_match = bool(
                 compact_question and compact_question in _normalise_for_phrase(document.body)
             )
+            strong_title_anchor = _strong_title_anchor(document, question, matched)
+            strongest_evidence_clusters = max(
+                (len(_term_clusters(chunk.matched_terms)) for chunk in evidence),
+                default=0,
+            )
+            evidence_segment_count = _matched_segment_count(question, tuple(evidence_terms))
             if (
-                max(len(chunk.matched_terms) for chunk in evidence) < 2
-                and not title_matches
+                title_residual_question is not None
+                and title_entity_anchor is not None
+                and title_residual_segments
+            ):
+                residual_support_terms = evidence_terms | {
+                    term for term in matched if term in document.field_terms["tags"]
+                }
+                normalized_anchor = _normalise_for_phrase(title_entity_anchor)
+                anchor_in_metadata = any(
+                    normalized_anchor in _normalise_for_phrase(value)
+                    for value in (document.title, *document.tags)
+                )
+                metadata_residual_match = _matched_segment_count(
+                    title_residual_question, tuple(residual_support_terms)
+                )
+                coherent_body_match = any(
+                    normalized_anchor in _normalise_for_phrase(f"{chunk.heading} {chunk.text}")
+                    and _matched_segment_count(
+                        title_residual_question,
+                        chunk.matched_terms,
+                    )
+                    >= 1
+                    for chunk in evidence
+                )
+                precise_identifier_match = bool(
+                    _LATIN_RE.fullmatch(title_entity_anchor.casefold())
+                    and re.search(r"[-_$/+.]", title_entity_anchor)
+                    and normalized_anchor in _normalise_for_phrase(document.body)
+                    and metadata_residual_match >= 1
+                )
+                if not (
+                    (anchor_in_metadata and metadata_residual_match >= 1)
+                    or coherent_body_match
+                    or precise_identifier_match
+                ):
+                    continue
+            # A multi-part question needs at least two supported surfaces.
+            # First-person record lookups carrying several independent fields
+            # require half-query coverage so generic commerce/project pages do
+            # not fabricate a personal receipt from scattered vocabulary.
+            required_query_segments = (
+                max(2, math.ceil(query_cluster_count * 0.50)) if personal_record_query else 2
+            )
+            if (
+                query_cluster_count >= 2
+                and matched_clusters < required_query_segments
+                and not exact_body_match
+            ):
+                continue
+            if (
+                strongest_evidence_clusters < 2
+                and not (
+                    query_cluster_count == 1
+                    and (strong_title_anchor or evidence_segment_count >= 1)
+                )
                 and not exact_body_match
             ):
                 continue

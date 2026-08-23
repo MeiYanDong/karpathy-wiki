@@ -2,7 +2,7 @@
   "pages": [
     {
       "filename": "memory-portability.md",
-      "content": "---\nmemory_schema: 1\nid: memory-portability\ntitle: Memory portability\nmemory_type: procedural\nscope: global\nstatus: active\nstability: stable\nimportance: high\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-01\nsource_of_truth: [private-git-runbook]\ntags: [跨电脑同步, 新设备恢复, 找回长期记忆]\n---\n# Memory portability\n\n## 当前有效结论\n\n新电脑先执行 reader bootstrap，从私有 Git 仓库恢复 Markdown 记忆；确认同步健康后才能切换 compiler。\n"
+      "content": "---\nmemory_schema: 1\nid: memory-portability\ntitle: Memory portability\nmemory_type: procedural\nscope: global\nstatus: active\nstability: stable\nimportance: high\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-01\nsource_of_truth: [private-git-runbook]\ntags: [跨电脑同步, 新设备恢复, 更换设备, 找回长期记忆, 长期资料]\n---\n# Memory portability\n\n## 当前有效结论\n\n新电脑先执行 reader bootstrap，从私有 Git 仓库恢复 Markdown 记忆；新机器默认只读，始终只允许一台 active compiler，确认同步健康后才能切换 compiler。\n"
     },
     {
       "filename": "agent-current.md",

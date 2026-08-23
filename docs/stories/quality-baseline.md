@@ -104,3 +104,27 @@ Acceptance:
 - Pre-existing staged content is rejected so unscanned files cannot ride along with a safe publish.
 - Storage/sync tests and retrieval-quality tests are reported separately.
 - A passing portability or state-machine test is never presented as proof of recall quality.
+
+## S10 - Chinese paraphrases require coherent evidence
+
+As the memory owner, I do not receive a confident answer merely because an unrelated long page or
+title shares a number, common word or accidental Chinese n-gram with my question.
+
+Acceptance:
+
+- A cross-device, restore and single-writer paraphrase ranks the page containing those facts above a
+  generic memory-rules page.
+- Future events and unknown personal facts abstain when only numbers, question scaffolding or weak
+  title overlap match.
+- An exact project or page name cannot supply an unsupported attribute such as a password or contact.
+- Filtering the title page is insufficient: body-only mentions in unrelated corpus pages must not
+  bypass the same entity/residual evidence check.
+- Secret-value questions abstain, while password-protection and credential-management workflow
+  questions remain searchable.
+- A workflow phrase cannot hide a request for the current or recorded credential value.
+- First-person multi-field record questions require evidence for at least half of their independent
+  query surfaces.
+- Multi-part confidence is derived from substantial query-surface coverage and coherent evidence,
+  without page-specific aliases, query blacklists or evaluation-ID exceptions.
+- Public regression tests, the private tune split and a newly sealed holdout split all pass before
+  deployment.
