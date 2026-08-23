@@ -10,7 +10,7 @@ Claude compatibility branch or placing private memories in a public repository.
 | Component | Location | Durable | Owner |
 |---|---|---:|---|
 | Runtime and Skills | public `llm-wiki` | yes | pull request + CI |
-| Captures and Wiki | private `codex-memory-vault` | yes | user / active compiler |
+| Captures, Wiki and extensions | private `codex-memory-vault` | yes | user / active compiler |
 | Compiler lease and ledger | private data repo | yes | active compiler |
 | Job state and logs | local runtime | no | current machine |
 | Encrypted snapshots | restic backend | yes | user-selected provider |
@@ -35,7 +35,8 @@ outcome verified by tests.
 2. The active compiler starts with a clean data repo and fast-forward-only pull.
 3. It prepares one bounded job, edits Wiki pages, records every capture transition and reaches
    `complete`.
-4. It runs health/doctor, stages the durable allowlist, scans secrets, commits, rebases and pushes.
+4. It runs health/doctor, stages the durable allowlist (including `extensions/`), scans secrets,
+   commits, rebases and pushes.
 5. A push failure leaves local state visibly dirty and is reported as unsynced.
 
 The data repository intentionally permits direct automation commits to `main`; a PR-only policy
