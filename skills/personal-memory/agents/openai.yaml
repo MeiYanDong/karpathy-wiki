@@ -1,0 +1,6 @@
+interface:
+  display_name: "持久记忆 2.0"
+  short_description: "筛选长期决策事实并写入可同步的私有记忆捕获层，供 Codex 编译"
+  default_prompt: "使用 $personal-memory 提取当前对话中会改变未来判断的确认事实，过滤短期过程并写入可同步的 captures。"
+policy:
+  allow_implicit_invocation: true

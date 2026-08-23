@@ -1,94 +1,56 @@
-# karpathy-wiki
+# llm-wiki
 
-一个 Claude Code Skill，把你信任的人的文章编译成可查询的思想图谱。
+Codex-only 的个人长期记忆系统。代码与数据分离：本仓库公开保存运行时、Skills、测试和
+迁移工具；长期记忆保存在独立私有仓库 `codex-memory-vault`。
 
-灵感来自 Andrej Karpathy 的想法：人只负责喂原料，LLM 负责写入和维护所有知识结构。
+## 数据流
 
-> 你来决定谁值得进来，AI 来决定怎么组织。
+```text
+Codex task
+  → personal-memory capture
+  → private repo /captures
+  → one active compiler
+  → private repo /wiki + /ledger
+  → Git sync + optional encrypted restic snapshots
+```
 
-## 它能做什么
+`~/.codex/llm-wiki/inbox` 只是兼容软链接，不维护第二份数据。其他电脑默认 reader，
+只有显式 failover 能取得编译权，避免两台机器同时改 Wiki。
 
-把文章一篇篇喂进去。它帮你提炼核心观点，用 `[[双括号]]` 标注概念，在笔记之间建立连接。积累够了，可以直接向它提问——它用你收录的内容回答，注明来自哪几篇。
-
-有意思的地方：它有时会发现作者自己都没有明说的模式。喂入一个人的十几篇文章，wiki 可能综合出一句他从未直接写过的话。
-
-## 前置条件
-
-- [Claude Code](https://claude.ai/code)
-- Python 3.x，安装 anthropic 包（`pip install anthropic`）
-- [Obsidian](https://obsidian.md)（可选，用于图谱视图）
-- 设置环境变量 `ANTHROPIC_API_KEY`
-
-## 安装
+## 新电脑
 
 ```bash
-git clone https://github.com/MeiYanDong/karpathy-wiki ~/.claude/skills/karpathy-wiki
+git clone https://github.com/MeiYanDong/llm-wiki.git ~/.agents/skills/llm-wiki
+git clone git@github.com:MeiYanDong/codex-memory-vault.git ~/.codex/memories
+python3 ~/.agents/skills/llm-wiki/scripts/bootstrap.py --mode reader
+python3 ~/.codex/llm-wiki/scripts/doctor.py --mode reader --json
 ```
 
-重启 Claude Code，Skill 即生效。
+若旧电脑不再担任编译机，再显式切换：
 
-## 使用
-
-### 初始化
-
-```
-wiki init
+```bash
+python3 ~/.agents/skills/llm-wiki/scripts/failover.py \
+  --confirm TAKEOVER --reason "migrated to a new computer"
 ```
 
-在当前项目目录下创建：
+完整架构与恢复边界见 [tech spec](docs/tech-spec.md) 和
+[ADR 0001](docs/adr/0001-codex-only-portable-memory.md)。
 
-```
-wiki/
-├── raw/       ← 原始文章存放处
-├── pages/     ← AI 维护的知识图谱
-├── compile.py
-├── health_check.py
-└── query.py
-```
+## 工程门禁
 
-### 收录文章
-
-```
-wiki ingest https://文章链接
+```bash
+python3 -m pip install -e '.[dev]'
+make check
 ```
 
-也可以直接粘贴文章文字，说"收录进 wiki"。
+门禁包括 Ruff 格式与 lint、mypy、pytest、zsh 语法、Skill 元数据校验和高置信秘密扫描。
+实际发布方式是本机 bootstrap/deploy，因此 CI 也在临时 HOME 中执行安装与关键路径测试；
+没有伪造云部署步骤。
 
-Claude Code 会自动：
-1. 抓取内容
-2. 判断是否与已有页面重叠（重叠则合并）
-3. 保存原始记录到 `raw/`
-4. 在 `pages/` 生成或更新笔记，标注 `[[概念链接]]`
+## 备份
 
-### 健康检查
-
-```
-wiki health
-```
-
-扫描所有 `[[链接]]`，找出被引用但还没有对应页面的概念，自动补全。15 篇文章可以展开成 60+ 个互相连接的概念节点。
-
-### 提问
-
-```
-wiki query 你的问题
-```
-
-基于你收录的所有内容回答，注明答案来自哪几篇笔记。
-
-## 工作原理
-
-三层结构：
-
-- `raw/`：原始素材，平铺存放，文件名带来源和日期
-- `pages/`：LLM 编译的知识图谱，文件名 = H1 标题（Obsidian 反向链接依赖此规则）
-- 三个脚本：编译、健康检查、查询
-
-LLM 遵守的核心规则：
-- 合并优先于新建，同一主题不制造重复节点
-- 文件名与 H1 标题完全一致
-- `[[链接]]` 只用于概念和人物节点
-- 来源作者用 `[[作者名]]` 格式，成为图谱的汇聚点
+Git 私库负责跨电脑同步与版本历史；restic 提供额外的端到端加密快照。存储提供商、
+费用和数据驻留仍由用户单独选择，仓库只提供 provider-agnostic 工具。
 
 ## License
 

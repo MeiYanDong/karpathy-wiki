@@ -1,0 +1,6 @@
+interface:
+  display_name: "Codex Memory 2.0"
+  short_description: "管理可跨电脑同步、单写者编译和加密备份的 Codex 记忆系统"
+  default_prompt: "使用 $llm-wiki 检查、同步或维护我的 Codex Memory 2.0，并明确当前证据边界。"
+policy:
+  allow_implicit_invocation: true
