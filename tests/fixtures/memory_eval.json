@@ -14,7 +14,7 @@
     },
     {
       "filename": "market-risk.md",
-      "content": "---\nmemory_schema: 1\nid: virtual-risk\ntitle: VIRTUAL 风险决策\nmemory_type: procedural\nscope: project:virtual\nstatus: active\nstability: drift-prone\nimportance: critical\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-24\nrefresh_after: 2027-08-24\nsource_of_truth: [project-risk-plan]\ntags: [VIRTUAL 补仓, VIRTUAL 买回, VIRTUAL 再买入]\n---\n# VIRTUAL 风险决策\n\n## 当前有效结论\n\n回补前必须先检查市场条件，证据不足时保持 POSITIVE_EV_NOT_PROVEN。\n"
+      "content": "---\nmemory_schema: 1\nid: virtual-risk\ntitle: VIRTUAL 风险决策\nmemory_type: procedural\nscope: project:virtual\nstatus: active\nstability: drift-prone\nimportance: critical\nconfidence: confirmed\ncaptured_at: 2026-01-01\nvalid_from: 2026-01-01\nrefresh_after: 2099-01-01\nsource_of_truth: [project-risk-plan]\ntags: [VIRTUAL 补仓, VIRTUAL 买回, VIRTUAL 再买入]\n---\n# VIRTUAL 风险决策\n\n## 当前有效结论\n\n回补前必须先检查市场条件，证据不足时保持 POSITIVE_EV_NOT_PROVEN。\n"
     },
     {
       "filename": "same-page-temporal.md",
