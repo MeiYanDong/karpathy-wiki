@@ -10,12 +10,13 @@ Codex task
   → personal-memory capture
   → private repo /captures
   → one active compiler
-  → private repo /wiki + /ledger
+  → private repo /wiki + /ledger + /extensions
   → Git sync + optional encrypted restic snapshots
 ```
 
 `~/.codex/llm-wiki/inbox` 只是兼容软链接，不维护第二份数据。其他电脑默认 reader，
 只有显式 failover 能取得编译权，避免两台机器同时改 Wiki。
+私库中的 `extensions/` 也是持久数据；例如 Skysight 生成的私有摘要会经秘密扫描后同步。
 
 ## 新电脑
 

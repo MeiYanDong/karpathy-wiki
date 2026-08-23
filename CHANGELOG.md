@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Include private `extensions/` resources in the durable synchronization allowlist.
+
 ## 3.0.0 - 2026-08-24
 
 - Rename the Codex-only public system from `karpathy-wiki` to `llm-wiki`.

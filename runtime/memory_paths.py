@@ -23,6 +23,7 @@ FAILED_DIR = CAPTURES_DIR / "failed"
 FAILURE_STATE_DIR = CAPTURES_DIR / ".failures"
 WIKI_DIR = DATA_ROOT / "wiki"
 LEDGER_DIR = DATA_ROOT / "ledger"
+EXTENSIONS_DIR = DATA_ROOT / "extensions"
 ACTION_LOG = LEDGER_DIR / "compile-actions.jsonl"
 CHECKPOINT = DATA_ROOT / "CHECKPOINT.json"
 COMPILER_CONFIG = DATA_ROOT / "compiler.json"
@@ -55,4 +56,5 @@ def durable_paths() -> tuple[Path, ...]:
         CAPTURES_DIR,
         WIKI_DIR,
         LEDGER_DIR,
+        EXTENSIONS_DIR,
     )
