@@ -18,13 +18,18 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_SOURCE = REPO_ROOT / "runtime"
 RUNTIME_FILES = (
+    "capture_validate.py",
     "compile.py",
     "doctor.py",
+    "evaluate.py",
     "health_check.py",
+    "index.py",
+    "memory_schema.py",
     "memory_paths.py",
     "memory_sync.py",
     "query.py",
     "restic_backup.py",
+    "search_index.py",
     "secret_scan.py",
     "run_memory_maintenance.sh",
 )

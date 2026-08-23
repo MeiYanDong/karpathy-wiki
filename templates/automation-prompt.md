@@ -12,7 +12,12 @@
 2. 读取 `~/.codex/llm-wiki/tmp/memory-compile-job-state.json`。若 state 是
    `pending_agent` 或 `in_progress`，读取 manifest，逐个处理尚未 handled 的 capture。
 3. 读取 capture、相关 Wiki 页面和必要的当前 source of truth，明确选择
-   `skip/create/merge`，先编辑 `~/.codex/memories/wiki/`，再执行：
+   `skip/create/merge`。新格式 capture 必须通过 frontmatter 校验；缺少 decision use、
+   provenance 或刷新边界时优先 `skip`/`isolate`，不能靠猜测补齐。
+
+   合并前先判断新事实是否替代旧事实。结构化 active 页面把现行口径放在
+   `## 当前有效结论`，旧口径保留在 `## 历史记录` 并记录 supersession；不要把历史与
+   当前状态并列追加。先编辑 `~/.codex/memories/wiki/`，再执行：
 
    ```bash
    python3 ~/.codex/llm-wiki/scripts/compile.py mark-processed <capture> \
@@ -29,6 +34,8 @@
    python3 ~/.codex/llm-wiki/scripts/compile.py job-status
    python3 ~/.codex/llm-wiki/scripts/compile.py status --status-json
    python3 ~/.codex/llm-wiki/scripts/health_check.py --dry-run --json
+   python3 ~/.codex/llm-wiki/scripts/evaluate.py --require-suite --require-live-wiki --split tune --json
+   python3 ~/.codex/llm-wiki/scripts/evaluate.py --require-suite --require-live-wiki --split holdout --json
    python3 ~/.codex/llm-wiki/scripts/doctor.py --mode compiler
    python3 ~/.codex/llm-wiki/scripts/memory_sync.py publish \
      --all-durable --require-active-compiler \
@@ -36,4 +43,5 @@
    python3 ~/.codex/llm-wiki/scripts/doctor.py --mode compiler --require-clean-data
    ```
 
-5. push 或 doctor 失败时如实报告，不能把本地处理说成跨电脑同步完成。
+5. 任一评测、push 或 doctor 失败时如实报告，不能把本地处理说成跨电脑同步完成。
+   最后的 `--all-durable` 发布会在暂存前再次执行 health 与两组 live-Wiki 评测；不要绕过。

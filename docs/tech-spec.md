@@ -14,6 +14,7 @@ Claude compatibility branch or placing private memories in a public repository.
 | Compiler lease and ledger | private data repo | yes | active compiler |
 | Job state and logs | local runtime | no | current machine |
 | Encrypted snapshots | restic backend | yes | user-selected provider |
+| Search index and ranking cache | local runtime | no | each reader/compiler device |
 | Codex auth | keychain or local Codex auth store | no | Codex; never copied by this system |
 
 ## State machine
@@ -31,13 +32,16 @@ outcome verified by tests.
 
 ## Synchronization protocol
 
-1. Capture writers publish the exact newly created file.
+1. Capture writers publish the exact newly created top-level file. Explicit-path publication is
+   otherwise limited to `extensions/`; compiler-owned Wiki, processed, ledger and checkpoint state
+   can only use the fully gated all-durable path.
 2. The active compiler secret-scans and publishes local `extensions/` changes, then requires a
    clean data repo and performs a fast-forward-only pull.
 3. It prepares one bounded job, edits Wiki pages, records every capture transition and reaches
    `complete`.
-4. It runs health/doctor, stages the durable allowlist (including `extensions/`), scans secrets,
-   commits, rebases and pushes.
+4. It runs health/doctor and both private retrieval splits. Full durable publication repeats health
+   and live-Wiki evaluation before staging, then stages the allowlist (including `extensions/`),
+   scans secrets, commits, rebases and pushes. Pre-existing staged content is rejected.
 5. A push failure leaves local state visibly dirty and is reported as unsynced.
 
 The data repository intentionally permits direct automation commits to `main`; a PR-only policy
@@ -66,3 +70,30 @@ layer.
 `bootstrap.py` copies versioned runtime files and writes SHA-256 values to `deployment.json`.
 `doctor.py` verifies paths, data schema, compatibility link, role/lease, Git state, remote and deployed
 hashes. This is the project's actual deployment check; there is no unrelated cloud deployment.
+
+## Recall and quality model
+
+Markdown Wiki pages are canonical. The query runtime may maintain a local SQLite index under the
+runtime root, but the database is derived and must be rebuildable from Markdown alone. Readers build
+their own index and never require the compiler lease.
+
+New captures use validated frontmatter for memory type, scope, status, stability, provenance,
+validity and refresh policy. Legacy pages remain readable without a bulk rewrite. Current recall
+excludes expired and superseded material unless the caller explicitly asks for history.
+When a structured capture creates or touches a page, that target must also become structured; this
+progressively migrates edited pages without rewriting untouched legacy history.
+Structured active pages place present guidance under `## 当前有效结论` and retain superseded
+material under `## 历史记录`; this is a section-level safeguard, not a claim that every legacy
+sentence has fact-level temporal metadata.
+
+The managed Codex protocol triggers recall for history-dependent requests and skips it for
+self-contained work. Recall results are routing evidence: drift-prone facts still require a fresh
+read of the named source of truth.
+
+Retrieval quality is measured with a question set independent of storage tests. The minimum report
+contains hit rate, reciprocal rank, abstention accuracy and per-case failures. The private suite has
+a tune split and a holdout split; both are required after compilation so an absent suite cannot be
+reported as a passing quality gate. Production evaluation rejects embedded fixture pages and therefore
+measures the private Markdown Wiki itself. Optional local semantic models are accepted only when they improve
+the Chinese evaluation without making network access or external provider credentials a runtime
+requirement.

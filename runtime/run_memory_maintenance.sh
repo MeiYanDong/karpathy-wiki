@@ -64,9 +64,15 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 print -r -- "memory_maintenance_started_at=$(date '+%Y-%m-%dT%H:%M:%S%z')"
 
 for required_path in \
+  "$SCRIPTS_DIR/capture_validate.py" \
   "$SCRIPTS_DIR/compile.py" \
+  "$SCRIPTS_DIR/evaluate.py" \
   "$SCRIPTS_DIR/health_check.py" \
+  "$SCRIPTS_DIR/index.py" \
+  "$SCRIPTS_DIR/memory_schema.py" \
   "$SCRIPTS_DIR/memory_sync.py" \
+  "$SCRIPTS_DIR/query.py" \
+  "$SCRIPTS_DIR/search_index.py" \
   "$CAPTURES_DIR" \
   "$WIKI_DIR"
 do
@@ -78,7 +84,13 @@ done
 
 "$PYTHON_BIN" -m py_compile \
   "$SCRIPTS_DIR/memory_paths.py" \
+  "$SCRIPTS_DIR/memory_schema.py" \
+  "$SCRIPTS_DIR/search_index.py" \
   "$SCRIPTS_DIR/compile.py" \
+  "$SCRIPTS_DIR/capture_validate.py" \
+  "$SCRIPTS_DIR/query.py" \
+  "$SCRIPTS_DIR/index.py" \
+  "$SCRIPTS_DIR/evaluate.py" \
   "$SCRIPTS_DIR/health_check.py" \
   "$SCRIPTS_DIR/memory_sync.py" \
   "$SCRIPTS_DIR/doctor.py"

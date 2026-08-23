@@ -10,7 +10,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from memory_paths import DATA_ROOT, durable_paths, is_within
+from memory_paths import CAPTURES_DIR, DATA_ROOT, EXTENSIONS_DIR, durable_paths, is_within
 
 
 def run_git(arguments: Sequence[str], *, capture: bool = False) -> str:
@@ -41,6 +41,16 @@ def require_active_compiler() -> None:
 
 def porcelain() -> str:
     return run_git(["status", "--porcelain=v1"], capture=True)
+
+
+def require_empty_staging_area() -> None:
+    """Refuse to publish an index assembled outside this command."""
+    staged = run_git(["diff", "--cached", "--name-only"], capture=True).splitlines()
+    if staged:
+        raise RuntimeError(
+            "memory data repository has pre-existing staged changes; "
+            "inspect and unstage them before publish"
+        )
 
 
 def validate_path(raw: str) -> Path:
@@ -95,16 +105,120 @@ def run_secret_scan(paths: list[Path]) -> None:
         raise RuntimeError("secret scan failed; no memory data was committed")
 
 
+def run_compiler_quality_gates() -> None:
+    """Block a full durable publish unless current Markdown health and recall pass."""
+    scripts = Path(__file__).resolve().parent
+    gates = (
+        ("memory-health", "health_check.py", "--dry-run", "--json"),
+        (
+            "memory-eval-tune",
+            "evaluate.py",
+            "--require-suite",
+            "--require-live-wiki",
+            "--split",
+            "tune",
+            "--json",
+        ),
+        (
+            "memory-eval-holdout",
+            "evaluate.py",
+            "--require-suite",
+            "--require-live-wiki",
+            "--split",
+            "holdout",
+            "--json",
+        ),
+    )
+    for label, filename, *arguments in gates:
+        process = subprocess.run(
+            [sys.executable, str(scripts / filename), *arguments],
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        if process.returncode:
+            raise RuntimeError(
+                f"compiler quality gate failed: {label}; run {filename} separately for details"
+            )
+    print("memory_quality_gates=passed")
+
+
+def changed_top_level_captures(selected_paths: list[Path]) -> list[Path]:
+    """Return changed pending captures covered by this publication request."""
+    names: set[str] = set()
+    for arguments in (
+        ["diff", "--name-only", "--", "captures"],
+        ["diff", "--cached", "--name-only", "--", "captures"],
+        ["ls-files", "--others", "--exclude-standard", "--", "captures"],
+    ):
+        names.update(line for line in run_git(arguments, capture=True).splitlines() if line)
+    captures_root = CAPTURES_DIR.resolve()
+    selected = [path.resolve() for path in selected_paths]
+    changed: list[Path] = []
+    for name in sorted(names):
+        candidate = (DATA_ROOT / name).resolve()
+        if (
+            candidate.is_file()
+            and candidate.parent == captures_root
+            and candidate.suffix.casefold() == ".md"
+            and any(candidate == path or is_within(candidate, path) for path in selected)
+        ):
+            changed.append(candidate)
+    return changed
+
+
+def validate_changed_captures(paths: list[Path]) -> None:
+    """Block new schema debt before Git stages or publishes durable captures."""
+    from memory_schema import MemorySchemaError, validate_capture
+
+    for path in changed_top_level_captures(paths):
+        try:
+            validate_capture(path, strict=True)
+        except MemorySchemaError as error:
+            raise RuntimeError(
+                f"capture validation failed; no memory data was committed: {error}"
+            ) from error
+
+
+def validate_explicit_publish_scope(paths: list[Path]) -> None:
+    """Keep multi-writer publication away from compiler-owned state.
+
+    Explicit publication is reserved for one pending capture or extension data.
+    Wiki, processed captures, ledger and checkpoint state are one atomic compiler
+    product and may only leave the machine through the fully gated durable path.
+    """
+    captures_root = CAPTURES_DIR.resolve()
+    extensions_root = EXTENSIONS_DIR.resolve()
+    for path in paths:
+        candidate = path.resolve()
+        pending_capture = (
+            candidate.parent == captures_root
+            and candidate.suffix.casefold() == ".md"
+            and candidate.is_file()
+        )
+        extension_data = candidate == extensions_root or is_within(candidate, extensions_root)
+        if not pending_capture and not extension_data:
+            raise ValueError(
+                "compiler-owned durable state requires --all-durable; explicit --path is "
+                "limited to one pending capture or extensions"
+            )
+
+
 def command_publish(args: argparse.Namespace) -> int:
     require_repository()
-    if args.require_active_compiler:
+    if args.require_active_compiler or args.all_durable:
         require_active_compiler()
+    require_empty_staging_area()
     if args.all_durable:
         paths = [path.resolve() for path in durable_paths() if path.exists()]
     else:
         paths = [validate_path(value) for value in args.path]
+        validate_explicit_publish_scope(paths)
     if not paths:
         raise ValueError("publish requires --all-durable or at least one --path")
+    validate_changed_captures(paths)
+    if args.all_durable:
+        run_compiler_quality_gates()
     run_secret_scan(paths)
     run_git(["add", "--", *[relative(path) for path in paths]])
     if not run_git(["diff", "--cached", "--name-only"], capture=True):
