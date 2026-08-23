@@ -52,3 +52,55 @@ Acceptance:
 - Ruff format/lint, mypy, pytest, zsh syntax, Skill validation and secret scan run via `make check`.
 - GitHub Actions runs the same gate on macOS and Linux/Python 3.9.
 - Tests exercise bootstrap and the runtime's business outcomes, not just exit codes.
+
+## S6 - Relevant memory is recalled before history-dependent work
+
+As a Codex user, I can phrase a prior decision in new words and still receive the relevant
+Markdown evidence before the agent answers.
+
+Acceptance:
+
+- Retrieval is local-first and never requires a third-party LLM or network call.
+- The legacy query CLI remains usable while JSON output exposes title, path, score and evidence.
+- Chinese paraphrases, competing project pages and no-result queries have behavioral tests.
+- The global managed protocol tells Codex when to query and when to skip memory lookup.
+
+## S7 - Current facts outrank expired or superseded history
+
+As a Codex user, I do not receive an obsolete project state as if it were current.
+
+Acceptance:
+
+- New Markdown memories persist type, scope, stability, status, provenance and refresh metadata.
+- Historical Markdown without frontmatter remains readable and is never bulk-rewritten merely for
+  conformance.
+- Health reports expired, stale, contradictory and broken supersession metadata separately from
+  link integrity.
+- Retrieval excludes expired or superseded material by default while retaining an explicit
+  historical-query mode.
+
+## S8 - Low-value captures fail before publication
+
+As the memory owner, I do not depend on prompt compliance alone to keep build logs and temporary
+task state out of long-term memory.
+
+Acceptance:
+
+- Newly published top-level captures pass deterministic Markdown metadata and content validation.
+- Missing decision use, source of truth, stability or refresh policy produces an actionable error.
+- Legacy processed receipts remain readable and are not retroactively rejected.
+- The personal-memory Skill uses the same schema and validation command as the runtime.
+
+## S9 - Memory quality is measured independently of storage reliability
+
+As the memory owner, I can compare retrieval changes against a stable question set before rollout.
+
+Acceptance:
+
+- A local evaluation command reports hit rate, MRR, abstention accuracy and failed cases.
+- CI exercises a public synthetic corpus; the private vault may supply a personal evaluation set.
+- Production maintenance requires both the tune and holdout splits; a missing private suite fails.
+- Full durable publication independently reruns health and both live-Wiki splits before Git staging.
+- Pre-existing staged content is rejected so unscanned files cannot ride along with a safe publish.
+- Storage/sync tests and retrieval-quality tests are reported separately.
+- A passing portability or state-machine test is never presented as proof of recall quality.

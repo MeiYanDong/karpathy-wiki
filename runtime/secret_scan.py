@@ -17,6 +17,7 @@ BLOCKED_NAMES = {
     "restic-password",
 }
 BLOCKED_SUFFIXES = {".pem", ".p12", ".pfx", ".key"}
+IGNORED_DERIVED_DIRS = {".git", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"}
 PATTERNS = {
     "private-key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     "github-token": re.compile(r"\b(?:ghp|github_pat)_[A-Za-z0-9_]{20,}\b"),
@@ -29,7 +30,7 @@ def files_under(paths: Iterable[Path]) -> Iterable[Path]:
     for path in paths:
         if path.is_dir():
             for candidate in path.rglob("*"):
-                if candidate.is_file() and ".git" not in candidate.parts:
+                if candidate.is_file() and not (set(candidate.parts) & IGNORED_DERIVED_DIRS):
                     yield candidate
         elif path.is_file():
             yield path

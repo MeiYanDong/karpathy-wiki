@@ -1,8 +1,8 @@
 ---
 name: personal-memory
-description: "从当前 Codex 对话提取会改变未来判断的确认事实，写入可同步的 Memory 2.0 captures；过滤短期过程，并把 Skill 变更只作为待确认提案。"
+description: "从当前 Codex 对话提取会改变未来判断的确认事实，写入经过结构校验且可同步的 Markdown captures；过滤短期过程，并把 Skill 变更只作为待确认提案。"
 metadata:
-  version: "3.0.0"
+  version: "4.0.0"
 ---
 
 # personal-memory
@@ -43,9 +43,9 @@ source = 用户明确指令 / 项目文档 / 代码 / 工具输出 / 已验证�
 source_of_truth = 未来复查所用的文件、命令、系统或 Skill
 decision_use = 未来哪个判断会因此改变
 scope = global / project / repo / skill / tool / user-preference
-stability = stable / drift-prone / temporary
+stability = stable / drift-prone（temporary 直接 skip，不进入长期记忆）
 refresh_rule = 何时必须重查 source of truth
-memory_type = preference / decision / project-dynamic / pitfall / tool-experience
+memory_type = semantic / episodic / procedural
 noise_risk = 是否只是过程、短期状态或流水账
 ```
 
@@ -66,11 +66,35 @@ noise_risk = 是否只是过程、短期状态或流水账
 - 临时 todo、下一步口头计划和会话流水账；
 - 未核实的推断，或可以从当前代码直接读出的实现细节。
 
+`semantic` 保存事实、偏好和长期决策；`episodic` 保存可复用的成功/失败经历；
+`procedural` 保存会改变 Codex 行为的协作规则。项目当前状态若只是可从代码或运行环境
+重读，不因为属于 `episodic` 就自动获得准入资格。
+
 ## Capture 格式
 
 写入 `~/.codex/memories/captures/YYYY-MM-DD-HHMMSS-<slug>.md`：
 
 ```md
+---
+memory_schema: 1
+id: mem-20260824T120000-example
+title: 一条明确的长期决策
+memory_type: semantic
+scope: project:example
+status: active
+stability: stable
+importance: high
+confidence: confirmed
+captured_at: 2026-08-24T12:00:00+08:00
+valid_from: 2026-08-24
+valid_to: null
+refresh_after: null
+source_of_truth: /absolute/path/to/current/source
+decision_use: 未来哪个判断会因此改变
+supersedes: []
+tags: [decision]
+---
+
 # 捕获 YYYY-MM-DD HH:MM
 
 ## 决策
@@ -88,7 +112,18 @@ noise_risk = 是否只是过程、短期状态或流水账
 ```
 
 只保留有内容的章节。中文优先，路径、命令和 API 名称保留原文。一个 capture 聚合
-同一决策，不为每个小修创建单独文件。
+同一决策，不为每个小修创建单独文件。`drift-prone` 记忆必须给出可机器检查的
+`refresh_after` 日期；稳定记忆可以为 `null`。若新事实替代旧记忆，在 `supersedes`
+中写旧记忆的 `id`，不删除历史。
+
+写入后、同步前必须运行同一套确定性校验：
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/capture_validate.py <capture-path> --strict
+```
+
+校验失败即视为 `skip` 或回到当前对话修正，不能发布不完整 capture。历史 processed
+收据不需要为了新格式批量改写。
 
 ## 写入后的同步
 

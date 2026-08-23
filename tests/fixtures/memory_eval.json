@@ -1,0 +1,72 @@
+{
+  "pages": [
+    {
+      "filename": "memory-portability.md",
+      "content": "---\nmemory_schema: 1\nid: memory-portability\ntitle: Memory portability\nmemory_type: procedural\nscope: global\nstatus: active\nstability: stable\nimportance: high\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-01\nsource_of_truth: [private-git-runbook]\ntags: [跨电脑同步, 新设备恢复, 找回长期记忆]\n---\n# Memory portability\n\n## 当前有效结论\n\n新电脑先执行 reader bootstrap，从私有 Git 仓库恢复 Markdown 记忆；确认同步健康后才能切换 compiler。\n"
+    },
+    {
+      "filename": "agent-current.md",
+      "content": "---\nmemory_schema: 1\nid: agent-current\ntitle: 当前编程 Agent\nmemory_type: semantic\nscope: global\nstatus: active\nstability: stable\nimportance: high\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-20\nsource_of_truth: [user-confirmation]\ntags: [主力编程助手, 默认 Agent]\n---\n# 当前编程 Agent\n\n## 当前有效结论\n\n现在只使用 Codex 作为编程 Agent 入口，不再使用 Claude。\n"
+    },
+    {
+      "filename": "agent-history.md",
+      "content": "---\nmemory_schema: 1\nid: agent-history\ntitle: 历史编程 Agent\nmemory_type: episodic\nscope: global\nstatus: superseded\nstability: stable\nimportance: medium\nconfidence: confirmed\ncaptured_at: 2025-01-01\nvalid_from: 2025-01-01\nvalid_to: 2026-08-19\nsource_of_truth: [historical-user-confirmation]\ntags: [主力编程助手, 默认 Agent]\n---\n# 历史编程 Agent\n\n## 历史记录\n\n当时 Claude 是主要编程 Agent，这条记录已经由 Codex 决策替代。\n"
+    },
+    {
+      "filename": "market-risk.md",
+      "content": "---\nmemory_schema: 1\nid: virtual-risk\ntitle: VIRTUAL 风险决策\nmemory_type: procedural\nscope: project:virtual\nstatus: active\nstability: drift-prone\nimportance: critical\nconfidence: confirmed\ncaptured_at: 2026-01-01\nvalid_from: 2026-01-01\nrefresh_after: 2099-01-01\nsource_of_truth: [project-risk-plan]\ntags: [VIRTUAL 补仓, VIRTUAL 买回, VIRTUAL 再买入]\n---\n# VIRTUAL 风险决策\n\n## 当前有效结论\n\n回补前必须先检查市场条件，证据不足时保持 POSITIVE_EV_NOT_PROVEN。\n"
+    },
+    {
+      "filename": "same-page-temporal.md",
+      "content": "---\nmemory_schema: 1\nid: same-page-temporal\ntitle: 代码审查入口\nmemory_type: semantic\nscope: global\nstatus: active\nstability: stable\nimportance: high\nconfidence: confirmed\ncaptured_at: 2026-08-24\nvalid_from: 2026-08-20\nsource_of_truth: [user-confirmation]\ntags: [代码审查入口]\n---\n# 代码审查入口\n\n## 当前有效结论\n\n代码审查入口使用 Codex。\n\n## 历史记录（已替代）\n\n代码审查入口使用 Claude。\n"
+    }
+  ],
+  "cases": [
+    {
+      "id": "paraphrase-portability",
+      "query": "更换设备以后怎样找回我的长期资料？",
+      "expected_top": "memory-portability.md"
+    },
+    {
+      "id": "current-over-history",
+      "query": "我现在主要使用哪个编程 Agent？",
+      "expected_top": "agent-current.md",
+      "excluded_by_default": ["agent-history.md"]
+    },
+    {
+      "id": "domain-paraphrase",
+      "query": "VIRTUAL 下跌时要满足什么条件才能再买入？",
+      "expected_top": "market-risk.md"
+    },
+    {
+      "id": "abstention",
+      "query": "今天晚饭吃什么比较好？",
+      "abstained": true
+    },
+    {
+      "id": "abstention-personal-unknown",
+      "query": "我今天午饭具体吃了什么？",
+      "abstained": true
+    },
+    {
+      "id": "abstention-translation",
+      "query": "请把 The quick brown fox 翻译成中文。",
+      "abstained": true
+    },
+    {
+      "id": "abstention-math",
+      "query": "请把 91、7、24、3 从小到大排序。",
+      "abstained": true
+    },
+    {
+      "id": "abstention-science",
+      "query": "用通俗语言解释量子纠缠。",
+      "abstained": true
+    },
+    {
+      "id": "abstention-live-fact",
+      "query": "明天上海的天气和降雨概率是多少？",
+      "abstained": true
+    }
+  ]
+}

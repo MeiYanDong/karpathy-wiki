@@ -173,3 +173,89 @@ def test_non_active_compiler_fails_closed(memory_env: dict[str, Any]) -> None:
     result = run_runtime("compile.py", "prepare", env=memory_env["env"])
     assert result.returncode == 2
     assert "not the active compiler" in result.stderr
+
+
+def test_structured_create_and_merge_require_valid_structured_wiki_target(
+    memory_env: dict[str, Any],
+) -> None:
+    raw = capture(
+        memory_env["data"],
+        "structured.md",
+        """---
+memory_schema: 1
+id: structured.capture
+title: Structured capture
+memory_type: semantic
+scope: global
+status: active
+stability: stable
+importance: high
+confidence: confirmed
+captured_at: 2026-08-24
+source_of_truth: user-confirmation
+decision_use: Route future structured memory.
+---
+# Structured capture
+
+## 决策
+
+Keep the target machine-valid.
+""",
+    )
+    target = memory_env["data"] / "wiki" / "Structured.md"
+    target.write_text("# Structured\n", encoding="utf-8")
+    prepare(memory_env)
+
+    for decision in ("create", "merge"):
+        rejected = run_runtime(
+            "compile.py",
+            "mark-processed",
+            str(raw),
+            "--decision",
+            decision,
+            "--summary",
+            f"{decision} structured memory",
+            "--target-page",
+            target.name,
+            env=memory_env["env"],
+        )
+        assert rejected.returncode == 2
+        assert "requires a structured Wiki target" in rejected.stderr
+        assert raw.exists()
+
+    target.write_text(
+        """---
+memory_schema: 1
+id: structured.memory
+title: Structured
+memory_type: semantic
+scope: global
+status: active
+stability: stable
+importance: high
+confidence: confirmed
+captured_at: 2026-08-24
+source_of_truth: user-confirmation
+---
+# Structured
+
+## 当前有效结论
+
+The target is machine-valid.
+""",
+        encoding="utf-8",
+    )
+    accepted = run_runtime(
+        "compile.py",
+        "mark-processed",
+        str(raw),
+        "--decision",
+        "create",
+        "--summary",
+        "created structured memory",
+        "--target-page",
+        target.name,
+        env=memory_env["env"],
+    )
+    assert accepted.returncode == 0, accepted.stderr
+    assert not raw.exists()

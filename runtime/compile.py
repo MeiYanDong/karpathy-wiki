@@ -36,6 +36,7 @@ from memory_paths import (
     WIKI_DIR,
     is_within,
 )
+from memory_schema import parse_document
 
 ACTIVE_JOB_STATES = {"pending_agent", "in_progress"}
 ALLOWED_SOURCE_DIRS = (CAPTURES_DIR, RETRY_DIR)
@@ -245,6 +246,34 @@ def validate_targets(decision: str, targets: Iterable[str]) -> list[str]:
     return validated
 
 
+def validate_compilation_output(
+    sources: Iterable[Path], decision: str, targets: Iterable[str]
+) -> None:
+    """Fail closed when structured capture output would create invalid Wiki state."""
+    if decision == "skip":
+        return
+    structured_source = False
+    for source in sources:
+        document = parse_document(path=source, expected_document_type="capture")
+        if not document.has_frontmatter:
+            continue
+        structured_source = True
+        if document.issues:
+            codes = ", ".join(issue.code for issue in document.issues)
+            raise ValueError(f"structured capture failed validation ({source.name}): {codes}")
+    for target in targets:
+        path = Path(target)
+        document = parse_document(path=path, expected_document_type="wiki")
+        if document.has_frontmatter and document.issues:
+            codes = ", ".join(issue.code for issue in document.issues)
+            raise ValueError(f"structured Wiki target failed validation ({path.name}): {codes}")
+        if decision in {"create", "merge"} and structured_source and not document.has_frontmatter:
+            raise ValueError(
+                "a structured capture create/merge decision requires a structured Wiki target: "
+                f"{path.name}"
+            )
+
+
 def move_capture(raw_path: Path, directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     destination = unique_dest(directory, raw_path.name)
@@ -350,6 +379,7 @@ def command_prepare(args: argparse.Namespace) -> int:
             "Do not call third-party LLM/provider APIs.",
             "For each selected capture, decide skip, create, or merge.",
             "Edit target Wiki pages before marking the capture processed.",
+            "Structured create/merge targets must pass the controlled Wiki schema.",
             "mark-processed requires --decision, --summary, and target pages for create/merge.",
             "Use isolate for captures which cannot be handled safely.",
         ],
@@ -390,6 +420,7 @@ def command_mark_processed(args: argparse.Namespace) -> int:
     assert_active_compiler()
     sources = [require_selected_source(raw) for raw in args.files]
     targets = validate_targets(args.decision, args.target_page)
+    validate_compilation_output(sources, args.decision, targets)
     for source in sources:
         digest = sha256_file(source)
         destination = move_capture(source, PROCESSED_DIR)

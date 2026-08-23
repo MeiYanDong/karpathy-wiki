@@ -59,7 +59,7 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
         assert actual == expected
     assert (agents / "skills" / "llm-wiki").resolve() == REPO_ROOT.resolve()
     assert (agents / "skills" / "personal-memory").is_symlink()
-    assert "持久记忆协议 3.0" in (codex / "AGENTS.md").read_text(encoding="utf-8")
+    assert "持久记忆协议 4.0" in (codex / "AGENTS.md").read_text(encoding="utf-8")
     compiler = json.loads((data / "compiler.json").read_text(encoding="utf-8"))
     device = (codex / "llm-wiki" / "device-id").read_text(encoding="utf-8").strip()
     assert compiler["active_compiler_id"] == device

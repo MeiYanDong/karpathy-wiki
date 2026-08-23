@@ -1,8 +1,8 @@
 ---
 name: llm-wiki
-description: "操作 Codex-only Memory 2.0：capture、compile、health、query、跨电脑 Git 同步、单写者切换和加密备份；不创建项目内 Wiki 分叉。"
+description: "操作 Codex-only Markdown 长期记忆：结构化 capture、编译、热路径检索、质量评测、Git 同步、单写者切换和加密备份；历史或项目上下文相关请求也应使用。"
 metadata:
-  version: "3.0.0"
+  version: "4.0.0"
 ---
 
 # llm-wiki
@@ -95,8 +95,25 @@ python3 ~/.codex/llm-wiki/scripts/health_check.py --dry-run --json
 python3 ~/.codex/llm-wiki/scripts/query.py "<问题>"
 ```
 
-辅助脚本只做本地候选召回。Codex 读取候选全文后回答，区分 Wiki 记录、当前 source
-of truth 与推断；可能漂移的项目事实必须回查当前代码或运行收据。
+请求依赖既往偏好、历史决策、已知项目、长期工作流或“之前/继续/还记得”时自动查询；
+纯翻译、当前时间、单条命令等自包含请求跳过。优先使用 `--json` 返回的证据块、状态和
+刷新提示；只有编辑、冲突或理解完整演化时再读取整页。
+
+Markdown 是唯一持久真相源。本地 SQLite 索引只是可删除、可重建的派生状态。默认排除
+`expired` 与 `superseded`，明确询问历史时才使用 `--include-inactive`。Wiki 只能定位
+source of truth；可能漂移的事实必须回查当前代码、运行收据或外部当前来源。
+
+### `wiki evaluate`
+
+```bash
+python3 ~/.codex/llm-wiki/scripts/evaluate.py \
+  --require-suite --require-live-wiki --split tune --json
+python3 ~/.codex/llm-wiki/scripts/evaluate.py \
+  --require-suite --require-live-wiki --split holdout --json
+```
+
+两组都必须通过。`--all-durable` 发布还会在 Git 暂存前重跑 health 与这两组评测；
+缺题集、漏标 split、内嵌测试页面或失败案例均不得降级成成功。
 
 ### `wiki sync`
 
@@ -105,8 +122,9 @@ python3 ~/.codex/llm-wiki/scripts/memory_sync.py status
 python3 ~/.codex/llm-wiki/scripts/memory_sync.py pull
 ```
 
-发布时只允许显式 durable 路径，并在 commit 前运行高置信秘密扫描。编译机发布完整状态
-需增加 `--all-durable --require-active-compiler`。
+显式 `--path` 只允许一个 `captures/` 顶层待处理 Markdown 或 `extensions/` 数据，并在
+commit 前运行高置信秘密扫描。Wiki、processed、ledger、checkpoint 与 compiler 状态只能
+通过 `--all-durable` 原子发布；该路径会强制 active compiler 和全部质量门禁。
 
 ### `wiki backup` / `wiki restore`
 
@@ -124,9 +142,12 @@ python3 ~/.codex/llm-wiki/scripts/restic_backup.py restore --snapshot latest --t
 
 ## Capture 与页面规则
 
-- capture 是压缩后的确认事实，不是会话流水账或短期 todo。
-- 保存原因、影响、source of truth 与刷新规则。
+- capture 是压缩后的确认事实，不是会话流水账或短期 todo；新 capture 必须使用
+  `$personal-memory` 的结构化 frontmatter 并在发布前通过确定性校验。
+- 保存决策用途、类型、范围、稳定性、状态、有效期、source of truth 与刷新规则。
 - 页面文件名与 H1 保持一致；同一主题合并优先。
+- 更新结构化页面时，把现行口径放入 `## 当前有效结论`，把旧口径保留在
+  `## 历史记录`；新事实通过 `supersedes` 指向旧 id，不删除历史。
 - `[[链接]]` 只用于确实应成为独立页面的概念。
 - processed、ledger 与 automation memory 是运行收据，不因当前口径变化批量改写。
 

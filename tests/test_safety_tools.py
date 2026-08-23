@@ -1,12 +1,35 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from conftest import REPO_ROOT, run_runtime
+
+VALID_CAPTURE = """---
+memory_schema: 1
+id: test.capture
+title: Test capture
+memory_type: semantic
+scope: global
+status: active
+stability: stable
+importance: high
+confidence: confirmed
+captured_at: 2026-08-24
+source_of_truth: user-confirmation
+decision_use: Route a future test decision.
+---
+# Test capture
+
+## 决策
+
+Publish only after deterministic validation.
+"""
 
 
 def git(path: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -82,6 +105,317 @@ def test_sync_publishes_allowlisted_extension_resource(
     )
     assert published.returncode == 0, published.stderr
     assert published.stdout == "# Private observation summary\n"
+
+
+def test_sync_rejects_explicit_compiler_owned_state_without_commit_or_push(
+    memory_env: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    initial_head = git(data, "rev-parse", "HEAD").stdout.strip()
+    page = data / "wiki" / "Bad.md"
+    page.write_text("# Ungated Wiki change\n", encoding="utf-8")
+
+    rejected = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--path",
+        str(page),
+        "--message",
+        "must not bypass compiler gates",
+        env=memory_env["env"],
+    )
+
+    assert rejected.returncode == 2
+    assert "compiler-owned durable state requires --all-durable" in rejected.stderr
+    assert git(data, "rev-parse", "HEAD").stdout.strip() == initial_head
+    assert git(data, "diff", "--cached", "--name-only").stdout == ""
+    remote_head = subprocess.run(
+        ["git", "--git-dir", str(remote), "rev-parse", "main"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert remote_head.returncode == 0
+    assert remote_head.stdout.strip() == initial_head
+
+
+def test_sync_blocks_invalid_new_capture_before_staging(
+    memory_env: dict[str, Any], tmp_path: Path
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+
+    capture = data / "captures" / "new-capture.md"
+    capture.write_text("# Unstructured transcript\n", encoding="utf-8")
+    rejected = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--path",
+        str(capture),
+        "--message",
+        "publish invalid capture",
+        env=memory_env["env"],
+    )
+
+    assert rejected.returncode == 2
+    assert "capture validation failed" in rejected.stderr
+    assert git(data, "diff", "--cached", "--name-only").stdout == ""
+    assert git(data, "log", "-1", "--pretty=%s").stdout.strip() == "initial memory state"
+
+    capture.write_text(VALID_CAPTURE, encoding="utf-8")
+    accepted = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--path",
+        str(capture),
+        "--message",
+        "publish valid capture",
+        env=memory_env["env"],
+    )
+    assert accepted.returncode == 0, accepted.stderr
+    assert "memory_sync=published" in accepted.stdout
+    published = subprocess.run(
+        ["git", "--git-dir", str(remote), "show", "main:captures/new-capture.md"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert published.returncode == 0, published.stderr
+    assert published.stdout == VALID_CAPTURE
+
+
+def test_full_durable_publish_requires_live_private_quality_suite(
+    memory_env: dict[str, Any],
+) -> None:
+    data = memory_env["data"]
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    initial_head = git(data, "rev-parse", "HEAD").stdout.strip()
+    (data / "CHECKPOINT.json").write_text('{"changed": true}\n', encoding="utf-8")
+
+    rejected = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--all-durable",
+        "--message",
+        "must pass private quality gates",
+        env=memory_env["env"],
+    )
+
+    assert rejected.returncode == 2
+    assert "compiler quality gate failed: memory-eval-tune" in rejected.stderr
+    assert git(data, "rev-parse", "HEAD").stdout.strip() == initial_head
+    assert git(data, "diff", "--cached", "--name-only").stdout == ""
+
+
+def test_full_durable_publish_runs_quality_gates_before_push(
+    memory_env: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    page = data / "wiki" / "Quality.md"
+    page.write_text("# Quality\n\n极光质量锚点来自真实 Markdown 页面。\n", encoding="utf-8")
+    suite = data / "extensions" / "memory-quality" / "retrieval-eval.json"
+    suite.parent.mkdir(parents=True)
+    suite.write_text(
+        json.dumps(
+            {
+                "thresholds": {
+                    "hit_at_1": 1.0,
+                    "hit_at_5": 1.0,
+                    "mrr": 1.0,
+                    "abstention_accuracy": 1.0,
+                    "excluded_leak_rate": 0.0,
+                },
+                "cases": [
+                    {
+                        "id": "tune-positive",
+                        "split": "tune",
+                        "query": "极光质量锚点来自哪里?",
+                        "expected_top": page.name,
+                    },
+                    {
+                        "id": "tune-negative",
+                        "split": "tune",
+                        "query": "海王星幼儿园老师姓名是什么?",
+                        "abstained": True,
+                    },
+                    {
+                        "id": "holdout-positive",
+                        "split": "holdout",
+                        "query": "真实 Markdown 里的极光质量锚点",
+                        "expected_top": page.name,
+                    },
+                    {
+                        "id": "holdout-negative",
+                        "split": "holdout",
+                        "query": "火星早餐店今日菜单是什么?",
+                        "abstained": True,
+                    },
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    checkpoint = data / "CHECKPOINT.json"
+    checkpoint.write_text('{"quality_gated": true}\n', encoding="utf-8")
+
+    published = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--all-durable",
+        "--message",
+        "publish quality-gated state",
+        env=memory_env["env"],
+    )
+
+    assert published.returncode == 0, published.stderr
+    assert "memory_quality_gates=passed" in published.stdout
+    assert "memory_sync=published" in published.stdout
+    assert git(data, "status", "--porcelain=v1").stdout == ""
+    remote_checkpoint = subprocess.run(
+        ["git", "--git-dir", str(remote), "show", "main:CHECKPOINT.json"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert remote_checkpoint.returncode == 0, remote_checkpoint.stderr
+    assert json.loads(remote_checkpoint.stdout) == {"quality_gated": True}
+
+
+@pytest.mark.parametrize(
+    ("relative_path", "content"),
+    (
+        ("captures/prestaged-invalid.md", "# Invalid unstructured capture\n"),
+        (
+            "wiki/prestaged-secret.md",
+            "credential: " + "ghp_" + "abcdefghijklmnopqrstuvwxyz123456\n",
+        ),
+        ("outside-allowlist.txt", "not an allowlisted durable path\n"),
+    ),
+)
+def test_sync_refuses_every_preexisting_staged_change_without_commit_or_push(
+    memory_env: dict[str, Any],
+    tmp_path: Path,
+    relative_path: str,
+    content: str,
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    initial_head = git(data, "rev-parse", "HEAD").stdout.strip()
+
+    prestaged = data / relative_path
+    prestaged.parent.mkdir(parents=True, exist_ok=True)
+    prestaged.write_text(content, encoding="utf-8")
+    assert git(data, "add", "--", relative_path).returncode == 0
+    selected = data / "extensions" / "demo" / "resource.md"
+    selected.parent.mkdir(parents=True)
+    selected.write_text("# Selected extension\n", encoding="utf-8")
+
+    rejected = run_runtime(
+        "memory_sync.py",
+        "publish",
+        "--path",
+        str(selected),
+        "--message",
+        "must not publish staged content",
+        env=memory_env["env"],
+    )
+
+    assert rejected.returncode == 2
+    assert "pre-existing staged changes" in rejected.stderr
+    assert git(data, "rev-parse", "HEAD").stdout.strip() == initial_head
+    assert git(data, "diff", "--cached", "--name-only").stdout.strip() == relative_path
+    remote_head = subprocess.run(
+        ["git", "--git-dir", str(remote), "rev-parse", "main"],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    assert remote_head.returncode == 0
+    assert remote_head.stdout.strip() == initial_head
+    assert (
+        subprocess.run(
+            ["git", "--git-dir", str(remote), "cat-file", "-e", f"main:{relative_path}"],
+            check=False,
+            capture_output=True,
+        ).returncode
+        != 0
+    )
+    assert (
+        subprocess.run(
+            [
+                "git",
+                "--git-dir",
+                str(remote),
+                "cat-file",
+                "-e",
+                "main:extensions/demo/resource.md",
+            ],
+            check=False,
+            capture_output=True,
+        ).returncode
+        != 0
+    )
 
 
 def test_maintenance_publishes_extension_before_clean_pull(tmp_path: Path) -> None:
@@ -170,6 +504,25 @@ def test_secret_scanner_reports_rule_but_not_value(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "rule=github-token" in result.stdout
     assert secret not in result.stdout
+
+
+def test_secret_scanner_ignores_local_test_cache(tmp_path: Path) -> None:
+    cache = tmp_path / ".pytest_cache" / "v" / "cache"
+    cache.mkdir(parents=True)
+    cache.joinpath("nodeids").write_text(
+        "ghp_" + "abcdefghijklmnopqrstuvwxyz123456" + "\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["python3", str(REPO_ROOT / "runtime" / "secret_scan.py"), str(tmp_path)],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode == 0, result.stdout
+    assert "secret_scan_findings=0" in result.stdout
 
 
 def test_restic_restore_refuses_active_data_root(memory_env: dict[str, Any]) -> None:
