@@ -2,7 +2,8 @@
 
 这是 Codex-only、单写者的 Memory 2.0 编译任务，不得调用第三方 LLM/provider/API。
 
-1. 先执行维护入口；它会校验 active compiler、私库 clean 状态并执行 fast-forward-only pull：
+1. 先执行维护入口；它会校验 active compiler，先经秘密扫描发布本机
+   `extensions/` 变更，再要求私库 clean 并执行 fast-forward-only pull：
 
    ```bash
    /bin/zsh ~/.codex/llm-wiki/scripts/run_memory_maintenance.sh

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Include private `extensions/` resources in the durable synchronization allowlist.
+- Publish local extension resources before the maintenance entrypoint requires a clean pull.
 
 ## 3.0.0 - 2026-08-24
 
