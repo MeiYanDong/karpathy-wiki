@@ -90,7 +90,6 @@ def check(mode: str, require_clean_data: bool) -> dict[str, Any]:
         "memory_paths.py",
         "memory_sync.py",
         "query.py",
-        "restic_backup.py",
         "search_index.py",
         "secret_scan.py",
         "run_memory_maintenance.sh",

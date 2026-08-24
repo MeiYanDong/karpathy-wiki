@@ -525,16 +525,127 @@ def test_secret_scanner_ignores_local_test_cache(tmp_path: Path) -> None:
     assert "secret_scan_findings=0" in result.stdout
 
 
-def test_restic_restore_refuses_active_data_root(memory_env: dict[str, Any]) -> None:
-    result = run_runtime(
-        "restic_backup.py",
-        "restore",
-        "--target",
-        str(memory_env["data"]),
-        env=memory_env["env"],
+def test_handoff_check_requires_clean_fully_pushed_state(
+    memory_env: dict[str, Any], tmp_path: Path
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
     )
-    assert result.returncode == 2
-    assert "refusing broad or in-place restore target" in result.stderr
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+
+    ready = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert ready.returncode == 0, ready.stderr
+    payload = json.loads(ready.stdout)
+    assert payload["ready"] is True
+    assert payload["head"] == payload["remote_head"]
+    assert all(payload["checks"].values())
+
+    (data / "unpublished.md").write_text("local only\n", encoding="utf-8")
+    blocked = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert blocked.returncode == 1, blocked.stderr
+    payload = json.loads(blocked.stdout)
+    assert payload["ready"] is False
+    assert payload["dirty_count"] == 1
+    assert payload["checks"]["worktree_clean"] is False
+
+
+def test_handoff_check_rejects_unpushed_commit(memory_env: dict[str, Any], tmp_path: Path) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    (data / "CHECKPOINT.json").write_text('{"new": true}\n', encoding="utf-8")
+    assert git(data, "add", "CHECKPOINT.json").returncode == 0
+    assert git(data, "commit", "-m", "local only checkpoint").returncode == 0
+
+    blocked = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert blocked.returncode == 1, blocked.stderr
+    payload = json.loads(blocked.stdout)
+    assert payload["ready"] is False
+    assert payload["checks"]["worktree_clean"] is True
+    assert payload["checks"]["remote_matches"] is False
+
+
+def test_handoff_check_requires_current_active_compiler(
+    memory_env: dict[str, Any], tmp_path: Path
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    (memory_env["runtime"] / "device-id").write_text("replacement-device\n", encoding="utf-8")
+
+    blocked = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert blocked.returncode == 2
+    assert "not the active compiler" in blocked.stderr
+
+
+def test_handoff_check_rejects_open_job_and_wrong_branch(
+    memory_env: dict[str, Any], tmp_path: Path
+) -> None:
+    data = memory_env["data"]
+    remote = tmp_path / "memory-remote.git"
+    assert git(data, "init", "-b", "main").returncode == 0
+    assert git(data, "config", "user.name", "Memory Test").returncode == 0
+    assert git(data, "config", "user.email", "memory-test@example.invalid").returncode == 0
+    assert git(data, "add", ".").returncode == 0
+    assert git(data, "commit", "-m", "initial memory state").returncode == 0
+    assert (
+        subprocess.run(
+            ["git", "init", "--bare", str(remote)], check=False, capture_output=True
+        ).returncode
+        == 0
+    )
+    assert git(data, "remote", "add", "origin", str(remote)).returncode == 0
+    assert git(data, "push", "-u", "origin", "main").returncode == 0
+    job = memory_env["runtime"] / "tmp" / "memory-compile-job-state.json"
+    job.write_text('{"state": "in_progress"}\n', encoding="utf-8")
+
+    open_job = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert open_job.returncode == 1, open_job.stderr
+    payload = json.loads(open_job.stdout)
+    assert payload["checks"]["compile_job_closed"] is False
+
+    job.write_text('{"state": "complete"}\n', encoding="utf-8")
+    assert git(data, "switch", "-c", "not-main").returncode == 0
+    wrong_branch = run_runtime("memory_sync.py", "handoff-check", env=memory_env["env"])
+    assert wrong_branch.returncode == 1, wrong_branch.stderr
+    payload = json.loads(wrong_branch.stdout)
+    assert payload["checks"]["branch_matches"] is False
+    assert payload["checks"]["compile_job_closed"] is True
 
 
 def test_query_returns_relevant_page(memory_env: dict[str, Any]) -> None:

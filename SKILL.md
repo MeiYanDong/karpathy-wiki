@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-description: "操作 Codex-only Markdown 长期记忆：结构化 capture、编译、热路径检索、质量评测、Git 同步、单写者切换和加密备份；历史或项目上下文相关请求也应使用。"
+description: "操作 Codex-only Markdown 长期记忆：结构化 capture、编译、热路径检索、质量评测、Git 同步与冷迁移单写者切换；历史或项目上下文相关请求也应使用。"
 metadata:
   version: "4.0.0"
 ---
@@ -20,8 +20,6 @@ metadata:
 私有 codex-memory-vault 数据仓库
   ├─ captures/ → 唯一 active compiler → wiki/
   └─ ledger/ + checkpoint + compiler lease
-
-可选 restic 加密快照 → 用户选择的异地存储
 ```
 
 本机默认路径：
@@ -33,17 +31,26 @@ metadata:
 
 ## 指令路由
 
-### `wiki init` / 新电脑恢复
+### `wiki init` / 新电脑冷迁移
 
-先克隆公开代码仓库和私有数据仓库，再运行公开仓库中的：
+旧电脑仍可运行时，先完成维护并验证远端已包含全部持久数据：
+
+```bash
+/bin/zsh ~/.codex/llm-wiki/scripts/run_memory_maintenance.sh
+python3 ~/.codex/llm-wiki/scripts/memory_sync.py handoff-check
+```
+
+只有返回 `ready: true` 才能停止旧电脑。随后在新电脑克隆公开代码仓库和私有数据仓库，
+再运行公开仓库中的：
 
 ```bash
 python3 scripts/bootstrap.py --mode reader
 python3 ~/.codex/llm-wiki/scripts/doctor.py --mode reader --json
 ```
 
-普通新电脑默认 reader：可以查询和捕获，不得编译。要切换唯一编译机，必须执行
-`scripts/failover.py --confirm TAKEOVER --reason "..."`，不能直接改 `compiler.json`。
+新电脑默认 reader：先用一条真实 query 确认旧记忆可读，再执行
+`scripts/failover.py --confirm TAKEOVER --reason "..."` 取得唯一 compiler 身份，不能直接
+改 `compiler.json`。冷迁移假设旧电脑已经停止，不支持双机并行编译。
 
 ### `wiki ingest` / “收录进 Wiki”
 
@@ -126,20 +133,6 @@ python3 ~/.codex/llm-wiki/scripts/memory_sync.py pull
 commit 前运行高置信秘密扫描。Wiki、processed、ledger、checkpoint 与 compiler 状态只能
 通过 `--all-durable` 原子发布；该路径会强制 active compiler 和全部质量门禁。
 
-### `wiki backup` / `wiki restore`
-
-restic 密码只能通过权限为 `0600` 的 `RESTIC_PASSWORD_FILE` 提供。配置
-`RESTIC_REPOSITORY` 后运行：
-
-```bash
-python3 ~/.codex/llm-wiki/scripts/restic_backup.py backup
-python3 ~/.codex/llm-wiki/scripts/restic_backup.py check
-python3 ~/.codex/llm-wiki/scripts/restic_backup.py restore --snapshot latest --target <empty-dir>
-```
-
-没有实际 snapshot 与 `check` 收据时，不得称为备份已生效。恢复必须落到新的空目录，
-经 doctor/哈希校验后再切换，不能原地覆盖活跃数据。
-
 ## Capture 与页面规则
 
 - capture 是压缩后的确认事实，不是会话流水账或短期 todo；新 capture 必须使用
@@ -156,5 +149,5 @@ python3 ~/.codex/llm-wiki/scripts/restic_backup.py restore --snapshot latest --t
 - 写入 capture：本地捕获完成。
 - 私库 push：跨电脑同步完成。
 - job complete + Wiki 更新 + push：编译完成。
-- restic snapshot + check：加密备份完成。
+- `handoff-check` 返回 `ready: true`：旧电脑的持久数据已与私库远端一致，可以开始冷迁移。
 - doctor：只证明被检查项目当前通过，不替代远端 readback。

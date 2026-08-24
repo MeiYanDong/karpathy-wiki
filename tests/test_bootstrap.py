@@ -25,6 +25,9 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
     inbox = codex / "llm-wiki" / "inbox"
     inbox.mkdir(parents=True)
     (inbox / "capture.md").write_text("important\n", encoding="utf-8")
+    retired = codex / "llm-wiki" / "scripts" / "restic_backup.py"
+    retired.parent.mkdir(parents=True)
+    retired.write_text("obsolete\n", encoding="utf-8")
     data.mkdir(parents=True)
     assert run(["git", "init", "-b", "main"], cwd=data).returncode == 0
 
@@ -60,6 +63,7 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
     assert (agents / "skills" / "llm-wiki").resolve() == REPO_ROOT.resolve()
     assert (agents / "skills" / "personal-memory").is_symlink()
     assert "持久记忆协议 4.0" in (codex / "AGENTS.md").read_text(encoding="utf-8")
+    assert not retired.exists()
     compiler = json.loads((data / "compiler.json").read_text(encoding="utf-8"))
     device = (codex / "llm-wiki" / "device-id").read_text(encoding="utf-8").strip()
     assert compiler["active_compiler_id"] == device

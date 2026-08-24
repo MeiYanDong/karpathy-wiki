@@ -11,8 +11,9 @@
 - 持久动作账本：`~/.codex/memories/ledger/`
 
 `~/.codex/llm-wiki/inbox/` 仅是指向 `captures/` 的兼容软链接。人只喂 capture；唯一
-active compiler 上的 Codex automation 负责整理 Wiki。其他电脑默认只读与捕获，
-不得同时编译；切换编译机必须走显式 failover。
+active compiler 上的 Codex automation 负责整理 Wiki。换机采用冷迁移：旧电脑先完成
+远端同步并停止运行，新电脑以 reader 恢复和验证旧记忆后，再通过显式 failover 取得
+compiler 身份。不得双机并行编译；私有 Git 远端是唯一恢复链路。
 
 出现稳定偏好、长期决策、持续项目、可复用流程或可迁移踩坑时自动使用
 `$personal-memory`。自动流程只能写 capture 或跳过；不得自动修改 Skill、AGENTS、
