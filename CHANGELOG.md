@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Adopt a cold replacement workflow: the old compiler must prove clean remote synchronization and
+  stop before the new computer explicitly takes over.
+- Add a machine-readable `memory_sync.py handoff-check` gate and end-to-end takeover tests.
+- Remove the unused restic runtime and deployment path; private Git is the chosen recovery store.
 - Include private `extensions/` resources in the durable synchronization allowlist.
 - Publish local extension resources before the maintenance entrypoint requires a clean pull.
 - Split Chinese queries into confidence surfaces and require substantial multi-part support.

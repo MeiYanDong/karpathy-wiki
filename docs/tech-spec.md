@@ -13,7 +13,6 @@ Claude compatibility branch or placing private memories in a public repository.
 | Captures, Wiki and extensions | private `codex-memory-vault` | yes | user / active compiler |
 | Compiler lease and ledger | private data repo | yes | active compiler |
 | Job state and logs | local runtime | no | current machine |
-| Encrypted snapshots | restic backend | yes | user-selected provider |
 | Search index and ranking cache | local runtime | no | each reader/compiler device |
 | Codex auth | keychain or local Codex auth store | no | Codex; never copied by this system |
 
@@ -47,23 +46,26 @@ outcome verified by tests.
 The data repository intentionally permits direct automation commits to `main`; a PR-only policy
 would make the daily compiler depend on manual merging. Public code remains PR-gated.
 
-## Failover and recovery
+## Cold handoff and recovery
 
-Normal new computers bootstrap as reader. Failover first requires a clean, up-to-date data clone,
-then records the previous compiler id, reason and time in `compiler.json` and pushes that commit.
-An open local job blocks takeover unless explicitly abandoned; the job file is renamed, not deleted.
+Device replacement is cold, not active-active. Before retirement, the old active compiler completes
+maintenance and runs `memory_sync.py handoff-check`. That command fetches the private remote and only
+returns ready when the local device still owns the compiler lease, no compile job is open, the data
+worktree is clean and local HEAD equals `origin/main`. The old computer is then stopped.
 
-Restic restore always targets a new empty directory. Verify repository contents, run doctor using the
-restored data root, compare checkpoints/hashes, and only then choose a controlled cutover. Git alone
-does not protect against credential loss or deliberate history deletion, so restic is a separate
-layer.
+The new computer clones both repositories and bootstraps as reader. A real query readback proves that
+the cloned Markdown is usable before `failover.py` records the previous compiler id, reason and time
+in `compiler.json` and pushes the new lease. The old computer is not contacted during takeover.
+
+The private Git remote is the accepted sole recovery store. Loss of that remote and all local copies
+is an explicitly accepted out-of-scope disaster; the runtime does not install or advertise a second
+backup system.
 
 ## Secrets and privacy
 
-- `auth.json`, `.env`, private keys and restic password files are blocked from publication.
+- `auth.json`, `.env` and private keys are blocked from publication.
 - GitHub private status controls access but does not replace secret hygiene.
 - The scanner reports only location and rule, never the matched value.
-- Backup provider configuration stays outside both repositories.
 
 ## Release and runtime verification
 

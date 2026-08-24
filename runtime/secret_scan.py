@@ -14,7 +14,6 @@ BLOCKED_NAMES = {
     "credentials.json",
     "id_rsa",
     "id_ed25519",
-    "restic-password",
 }
 BLOCKED_SUFFIXES = {".pem", ".p12", ".pfx", ".key"}
 IGNORED_DERIVED_DIRS = {".git", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"}

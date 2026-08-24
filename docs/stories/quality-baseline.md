@@ -11,9 +11,10 @@ Acceptance:
 - `create/merge` requires an existing Wiki target; `skip` rejects targets.
 - Successful transitions record SHA-256, decision, summary and targets.
 
-## S2 - Portable new-computer bootstrap
+## S2 - Portable cold replacement
 
-As the owner, I can restore the system without a username-specific path.
+As the owner, I can stop the old computer and restore the system on a replacement without a
+username-specific path.
 
 Acceptance:
 
@@ -21,6 +22,7 @@ Acceptance:
 - Runtime deployment hashes match their versioned sources.
 - `inbox` resolves to private `captures/` and existing data is preserved in a timestamped backup.
 - Reader mode cannot compile.
+- The replacement can query cloned Markdown before taking the compiler lease.
 
 ## S3 - Single-writer synchronization
 
@@ -32,16 +34,19 @@ Acceptance:
 - Pull is fast-forward-only and refuses dirty data.
 - Publish stages only allowlisted durable paths and scans for high-confidence secrets.
 - Failover requires the literal `TAKEOVER` confirmation and a reason.
+- Cold takeover records and pushes both the previous and replacement compiler ids.
 
-## S4 - Recoverable encrypted backup
+## S4 - Verifiable Git-only handoff
 
-As the owner, I can restore memory after Git loss or corruption.
+As the owner, I can prove the private Git remote contains everything needed before retiring the old
+computer.
 
 Acceptance:
 
-- Backup requires restic, an explicit repository and a `0600` password file.
-- Restore refuses home, Codex home, active data root and non-empty targets.
-- Documentation never claims backup is live without a snapshot and `restic check` receipt.
+- Handoff fails unless the current device is the active compiler.
+- Handoff fails for an open compile job, dirty worktree, wrong branch or local/remote HEAD mismatch.
+- A successful handoff returns machine-readable local and remote commit ids plus `ready: true`.
+- Bootstrap removes the retired backup helper so unused recovery paths do not survive deployment.
 
 ## S5 - Merge gate matches release
 
@@ -112,7 +117,7 @@ title shares a number, common word or accidental Chinese n-gram with my question
 
 Acceptance:
 
-- A cross-device, restore and single-writer paraphrase ranks the page containing those facts above a
+- A cold-replacement, restore and single-writer paraphrase ranks the page containing those facts above a
   generic memory-rules page.
 - Future events and unknown personal facts abstain when only numbers, question scaffolding or weak
   title overlap match.

@@ -28,11 +28,11 @@ RUNTIME_FILES = (
     "memory_paths.py",
     "memory_sync.py",
     "query.py",
-    "restic_backup.py",
     "search_index.py",
     "secret_scan.py",
     "run_memory_maintenance.sh",
 )
+RETIRED_RUNTIME_FILES = ("restic_backup.py",)
 MANAGED_START = "<!-- BEGIN MEMORY 2.0 -->"
 MANAGED_END = "<!-- END MEMORY 2.0 -->"
 
@@ -153,6 +153,12 @@ def git_metadata() -> dict[str, Any]:
 def copy_runtime(runtime_root: Path) -> dict[str, str]:
     scripts = runtime_root / "scripts"
     scripts.mkdir(parents=True, exist_ok=True)
+    for filename in RETIRED_RUNTIME_FILES:
+        retired = scripts / filename
+        if retired.is_file() or retired.is_symlink():
+            retired.unlink()
+        elif retired.exists():
+            raise RuntimeError(f"retired runtime path is not a file: {retired}")
     hashes: dict[str, str] = {}
     for filename in RUNTIME_FILES:
         source = RUNTIME_SOURCE / filename

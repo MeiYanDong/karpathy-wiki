@@ -145,4 +145,4 @@ python3 ~/.codex/llm-wiki/scripts/capture_validate.py <capture-path> --strict
 - capture 写入：仅代表本地捕获完成。
 - Git push readback：代表私库同步完成。
 - job complete、capture 移入 processed、Wiki 实际更新并 push：代表编译完成。
-- restic snapshot + check：才代表加密备份链路验证完成。
+- `handoff-check` 返回 `ready: true`：代表旧电脑的持久状态已完整到达私库远端，可用于冷迁移。

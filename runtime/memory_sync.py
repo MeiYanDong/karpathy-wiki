@@ -10,7 +10,14 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from memory_paths import CAPTURES_DIR, DATA_ROOT, EXTENSIONS_DIR, durable_paths, is_within
+from memory_paths import (
+    CAPTURES_DIR,
+    DATA_ROOT,
+    EXTENSIONS_DIR,
+    JOB_STATE,
+    durable_paths,
+    is_within,
+)
 
 
 def run_git(arguments: Sequence[str], *, capture: bool = False) -> str:
@@ -82,6 +89,43 @@ def command_status(args: argparse.Namespace) -> int:
     }
     print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
     return 0
+
+
+def command_handoff_check(args: argparse.Namespace) -> int:
+    """Prove that this compiler's durable state is safe to restore elsewhere."""
+    require_repository()
+    require_active_compiler()
+    run_git(["fetch", "--quiet", "origin", args.branch])
+    branch = run_git(["branch", "--show-current"], capture=True)
+    head = run_git(["rev-parse", "HEAD"], capture=True)
+    remote_head = run_git(["rev-parse", f"origin/{args.branch}"], capture=True)
+    dirty = porcelain().splitlines()
+    job_state = "none"
+    if JOB_STATE.is_file():
+        try:
+            value = json.loads(JOB_STATE.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            value = None
+        job_state = str(value.get("state", "none")) if isinstance(value, dict) else "invalid"
+
+    checks = {
+        "active_compiler": True,
+        "branch_matches": branch == args.branch,
+        "compile_job_closed": job_state not in {"pending_agent", "in_progress", "invalid"},
+        "remote_matches": head == remote_head,
+        "worktree_clean": not dirty,
+    }
+    payload = {
+        "branch": branch,
+        "checks": checks,
+        "dirty_count": len(dirty),
+        "head": head,
+        "job_state": job_state,
+        "ready": all(checks.values()),
+        "remote_head": remote_head,
+    }
+    print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+    return 0 if payload["ready"] else 1
 
 
 def command_pull(args: argparse.Namespace) -> int:
@@ -237,6 +281,13 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     status = commands.add_parser("status")
     status.set_defaults(func=command_status)
+
+    handoff = commands.add_parser(
+        "handoff-check",
+        help="verify that the active compiler is clean, idle and fully pushed before replacement",
+    )
+    handoff.add_argument("--branch", default="main")
+    handoff.set_defaults(func=command_handoff_check)
 
     pull = commands.add_parser("pull")
     pull.add_argument("--branch", default="main")

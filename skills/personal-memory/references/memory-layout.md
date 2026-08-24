@@ -18,5 +18,7 @@ SCHEMA_VERSION          数据格式版本
 `extensions/` 继续保存在私有仓库，作为旧记忆、索引和兼容资料；新增 capture 只写
 `captures/`，新增图谱页面只写 `wiki/`。
 
-新电脑先克隆公开代码仓库与私有数据仓库，再执行 `scripts/bootstrap.py`。普通电脑用
-`--mode reader`；只有通过明确 failover 才能取得 compiler 身份。
+换机采用冷迁移：旧电脑先完成维护，运行 `memory_sync.py handoff-check` 并取得
+`ready: true`，随后停止运行。新电脑再克隆公开代码仓库与私有数据仓库，以 `--mode
+reader` 执行 `scripts/bootstrap.py`；真实查询读回旧记忆后，只有通过明确 failover 才能
+取得 compiler 身份。私有 Git 远端是唯一恢复链路。

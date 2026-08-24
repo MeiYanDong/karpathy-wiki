@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-08-24
+- Note: The snapshot portion was superseded by [ADR 0003](0003-git-only-cold-device-handoff.md).
 
 ## Context
 
