@@ -44,7 +44,7 @@ def main() -> int:
     codex_home = (
         (args.codex_home or Path(os.environ.get("CODEX_HOME", "~/.codex"))).expanduser().resolve()
     )
-    data_root = (args.data_root or codex_home / "memories").expanduser().resolve()
+    data_root = (args.data_root or codex_home / "memory-vault").expanduser().resolve()
     runtime_root = codex_home / "llm-wiki"
     try:
         if run_git(data_root, ["status", "--porcelain=v1"], capture=True):

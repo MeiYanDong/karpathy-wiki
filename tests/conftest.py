@@ -15,7 +15,7 @@ RUNTIME = REPO_ROOT / "runtime"
 @pytest.fixture
 def memory_env(tmp_path: Path) -> dict[str, Any]:
     codex_home = tmp_path / "codex"
-    data_root = codex_home / "memories"
+    data_root = codex_home / "memory-vault"
     runtime_root = codex_home / "llm-wiki"
     for path in (
         data_root / "captures",

@@ -4,7 +4,7 @@ set -eu
 export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 CODEX_ROOT="${CODEX_HOME:-$HOME/.codex}"
-DATA_ROOT="${MEMORY_DATA_ROOT:-$CODEX_ROOT/memories}"
+DATA_ROOT="${MEMORY_DATA_ROOT:-$CODEX_ROOT/memory-vault}"
 RUNTIME_ROOT="${MEMORY_RUNTIME_ROOT:-$CODEX_ROOT/llm-wiki}"
 SCRIPTS_DIR="$RUNTIME_ROOT/scripts"
 CAPTURES_DIR="$DATA_ROOT/captures"

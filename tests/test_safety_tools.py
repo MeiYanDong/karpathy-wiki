@@ -420,7 +420,7 @@ def test_sync_refuses_every_preexisting_staged_change_without_commit_or_push(
 
 def test_maintenance_publishes_extension_before_clean_pull(tmp_path: Path) -> None:
     codex = tmp_path / "codex"
-    data = codex / "memories"
+    data = codex / "memory-vault"
     agents = tmp_path / "agents"
     remote = tmp_path / "memory-remote.git"
     data.mkdir(parents=True)

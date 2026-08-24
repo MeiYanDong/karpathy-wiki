@@ -1,6 +1,6 @@
 # Codex Memory 2.0 数据布局
 
-当前 source of truth 是私有 Git 数据仓库 `~/.codex/memories/`：
+当前 source of truth 是私有 Git 数据仓库 `~/.codex/memory-vault/`：
 
 ```text
 captures/              未编译、processed、retry、failed 与失败状态
@@ -13,6 +13,9 @@ SCHEMA_VERSION          数据格式版本
 
 `~/.codex/llm-wiki/` 保存本机部署副本、临时 job state、日志和 device id，不是跨电脑
 数据 source of truth。`~/.codex/llm-wiki/inbox` 仅是兼容软链接。
+
+`~/.codex/memories/` 由 Codex 原生记忆系统管理，可能自行重建 Git baseline；不得为它
+配置 llm-wiki 私库 remote，也不得把它作为 `MEMORY_DATA_ROOT`。
 
 顶层历史文件、`daily/`、`reviews/`、`products/`、`skills/`、`rollout_summaries/` 与
 `extensions/` 继续保存在私有仓库，作为旧记忆、索引和兼容资料；新增 capture 只写

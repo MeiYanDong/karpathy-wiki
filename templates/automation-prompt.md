@@ -17,7 +17,7 @@
 
    合并前先判断新事实是否替代旧事实。结构化 active 页面把现行口径放在
    `## 当前有效结论`，旧口径保留在 `## 历史记录` 并记录 supersession；不要把历史与
-   当前状态并列追加。先编辑 `~/.codex/memories/wiki/`，再执行：
+   当前状态并列追加。先编辑 `~/.codex/memory-vault/wiki/`，再执行：
 
    ```bash
    python3 ~/.codex/llm-wiki/scripts/compile.py mark-processed <capture> \

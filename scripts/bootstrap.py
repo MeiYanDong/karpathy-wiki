@@ -234,7 +234,13 @@ def main() -> int:
     codex_home = (
         (args.codex_home or Path(os.environ.get("CODEX_HOME", "~/.codex"))).expanduser().resolve()
     )
-    data_root = (args.data_root or codex_home / "memories").expanduser().resolve()
+    data_root = (args.data_root or codex_home / "memory-vault").expanduser().resolve()
+    native_memories = (codex_home / "memories").resolve()
+    if data_root == native_memories:
+        raise RuntimeError(
+            f"refusing Codex-native memory directory as llm-wiki data root: {native_memories}; "
+            f"clone the private vault to {codex_home / 'memory-vault'}"
+        )
     runtime_root = codex_home / "llm-wiki"
     require_data_repository(data_root)
     for directory in (data_root / "captures", data_root / "wiki", data_root / "ledger"):

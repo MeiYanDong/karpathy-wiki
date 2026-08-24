@@ -5,10 +5,13 @@
 项目上下文与协作协议；不维护 Claude、`.claude` 或第三方 provider 兼容链路。
 
 当前共享链路：
-- 私有捕获层：`~/.codex/memories/captures/`
+- 私有捕获层：`~/.codex/memory-vault/captures/`
 - 本机运行时：`~/.codex/llm-wiki/scripts/`
-- 私有知识图谱：`~/.codex/memories/wiki/`
-- 持久动作账本：`~/.codex/memories/ledger/`
+- 私有知识图谱：`~/.codex/memory-vault/wiki/`
+- 持久动作账本：`~/.codex/memory-vault/ledger/`
+
+`~/.codex/memories/` 是 Codex 原生记忆目录，不作为 llm-wiki 私库，也不修改它的 Git
+配置。llm-wiki 的私有 Git source of truth 只有 `~/.codex/memory-vault/`。
 
 `~/.codex/llm-wiki/inbox/` 仅是指向 `captures/` 的兼容软链接。人只喂 capture；唯一
 active compiler 上的 Codex automation 负责整理 Wiki。换机采用冷迁移：旧电脑先完成
