@@ -127,3 +127,37 @@ def test_bootstrap_refuses_codex_native_memory_directory(tmp_path: Path) -> None
     assert result.returncode != 0
     assert "refusing Codex-native memory directory" in result.stderr
     assert "memory-vault" in result.stderr
+
+
+def test_bootstrap_replaces_stale_inbox_symlink_without_touching_old_target(
+    tmp_path: Path,
+) -> None:
+    codex = tmp_path / "codex"
+    data = codex / "memory-vault"
+    old_captures = codex / "memories" / "captures"
+    inbox = codex / "llm-wiki" / "inbox"
+    old_captures.mkdir(parents=True)
+    data.mkdir(parents=True)
+    (old_captures / "native-sentinel.md").write_text("keep native data\n", encoding="utf-8")
+    inbox.parent.mkdir(parents=True)
+    inbox.symlink_to(old_captures, target_is_directory=True)
+    assert run(["git", "init", "-b", "main"], cwd=data).returncode == 0
+
+    result = run(
+        [
+            "python3",
+            str(REPO_ROOT / "scripts" / "bootstrap.py"),
+            "--codex-home",
+            str(codex),
+            "--agents-home",
+            str(tmp_path / "agents"),
+            "--mode",
+            "reader",
+            "--replace-managed",
+        ]
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert inbox.is_symlink()
+    assert inbox.resolve() == (data / "captures").resolve()
+    assert (old_captures / "native-sentinel.md").read_text() == "keep native data\n"

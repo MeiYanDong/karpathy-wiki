@@ -88,10 +88,20 @@ def install_symlink(destination: Path, target: Path, replace: bool) -> None:
     destination.symlink_to(target, target_is_directory=target.is_dir())
 
 
-def migrate_inbox(runtime_root: Path, captures: Path, enabled: bool) -> None:
+def migrate_inbox(runtime_root: Path, captures: Path, enabled: bool, replace: bool) -> None:
     inbox = runtime_root / "inbox"
     captures.mkdir(parents=True, exist_ok=True)
     if inbox.is_symlink() and inbox.resolve() == captures.resolve():
+        return
+    if inbox.is_symlink():
+        previous_target = inbox.resolve()
+        if not replace:
+            raise RuntimeError(
+                "managed inbox symlink points to a different data root; "
+                f"rerun with --replace-managed: {inbox} -> {previous_target}"
+            )
+        inbox.unlink()
+        inbox.symlink_to(captures, target_is_directory=True)
         return
     if inbox.exists() and not inbox.is_dir():
         raise RuntimeError(f"legacy inbox is not a directory: {inbox}")
@@ -250,7 +260,12 @@ def main() -> int:
         schema.write_text("1\n", encoding="utf-8")
 
     copy_runtime(runtime_root)
-    migrate_inbox(runtime_root, data_root / "captures", args.migrate_existing_inbox)
+    migrate_inbox(
+        runtime_root,
+        data_root / "captures",
+        args.migrate_existing_inbox,
+        args.replace_managed,
+    )
     claim_role(data_root, runtime_root, args.mode)
     install_agents_block(codex_home)
 
