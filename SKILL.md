@@ -24,7 +24,8 @@ metadata:
 
 本机默认路径：
 
-- `~/.codex/memories/`：私有数据仓库，跨电脑 source of truth。
+- `~/.codex/memory-vault/`：llm-wiki 私有数据仓库，跨电脑 source of truth。
+- `~/.codex/memories/`：Codex 原生记忆目录，不由 llm-wiki 接管 Git 配置。
 - `~/.codex/llm-wiki/scripts/`：从公开仓库部署的运行时。
 - `~/.codex/llm-wiki/inbox/`：指向 `memories/captures/` 的兼容软链接。
 - `~/.agents/skills/llm-wiki/` 与 `personal-memory/`：Codex Skills。
@@ -56,7 +57,7 @@ python3 ~/.codex/llm-wiki/scripts/doctor.py --mode reader --json
 
 1. 先读取项目、代码、原文或当前来源，不从旧摘要伪造事实。
 2. 应用 `$personal-memory` 的字段化准入；没有明确 `decision_use` 就跳过。
-3. 写入 `~/.codex/memories/captures/YYYY-MM-DD-HHMMSS-<slug>.md`。
+3. 写入 `~/.codex/memory-vault/captures/YYYY-MM-DD-HHMMSS-<slug>.md`。
 4. 用 `memory_sync.py publish --path <capture>` 推送这个明确文件。
 5. 只把 push 成功称为“已跨电脑同步”；默认等待定时编译。
 

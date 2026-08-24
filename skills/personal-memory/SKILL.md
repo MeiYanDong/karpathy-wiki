@@ -13,9 +13,9 @@ metadata:
 ## 唯一数据链路
 
 ```text
-~/.codex/memories/captures/       私有数据仓库中的原始捕获
+~/.codex/memory-vault/captures/   私有数据仓库中的原始捕获
   → 唯一 active compiler 上的 Codex automation
-  → ~/.codex/memories/wiki/       编译后的知识图谱
+  → ~/.codex/memory-vault/wiki/   编译后的知识图谱
 ```
 
 `~/.codex/llm-wiki/inbox/` 只是指向 `captures/` 的兼容软链接，不是第二份数据。
@@ -72,7 +72,7 @@ noise_risk = 是否只是过程、短期状态或流水账
 
 ## Capture 格式
 
-写入 `~/.codex/memories/captures/YYYY-MM-DD-HHMMSS-<slug>.md`：
+写入 `~/.codex/memory-vault/captures/YYYY-MM-DD-HHMMSS-<slug>.md`：
 
 ```md
 ---

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Move the private vault default to `~/.codex/memory-vault` and refuse the Codex-native
+  `~/.codex/memories` path after production evidence showed Codex can rebuild that Git baseline.
 - Adopt a cold replacement workflow: the old compiler must prove clean remote synchronization and
   stop before the new computer explicitly takes over.
 - Add a machine-readable `memory_sync.py handoff-check` gate and end-to-end takeover tests.

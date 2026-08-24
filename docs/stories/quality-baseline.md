@@ -21,6 +21,8 @@ Acceptance:
 - Bootstrap succeeds in an isolated temporary Codex home.
 - Runtime deployment hashes match their versioned sources.
 - `inbox` resolves to private `captures/` and existing data is preserved in a timestamped backup.
+- The default vault is `~/.codex/memory-vault`; bootstrap refuses the Codex-native
+  `~/.codex/memories` directory and leaves it untouched.
 - Reader mode cannot compile.
 - The replacement can query cloned Markdown before taking the compiler lease.
 

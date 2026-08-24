@@ -6,6 +6,10 @@ Codex-only 的个人长期记忆系统。代码与数据分离：本仓库公开
 Markdown 是唯一持久真相源。搜索索引、缓存和排名信息都是可删除、可重建的本机派生
 状态，不进入私有记忆仓库，也不能反向覆盖 Markdown。
 
+私有仓库固定克隆到 `~/.codex/memory-vault/`。`~/.codex/memories/` 是 Codex 原生记忆
+目录，会由 Codex 自己初始化和更新；llm-wiki 不把它当 Git 远端工作区，也不会修改其
+Git 配置。
+
 ## 数据流
 
 ```text
@@ -39,7 +43,7 @@ python3 ~/.codex/llm-wiki/scripts/memory_sync.py handoff-check
 
 ```bash
 git clone https://github.com/MeiYanDong/llm-wiki.git ~/.agents/skills/llm-wiki
-git clone git@github.com:MeiYanDong/codex-memory-vault.git ~/.codex/memories
+git clone git@github.com:MeiYanDong/codex-memory-vault.git ~/.codex/memory-vault
 python3 ~/.agents/skills/llm-wiki/scripts/bootstrap.py --mode reader
 python3 ~/.codex/llm-wiki/scripts/doctor.py --mode reader --json
 ```
@@ -54,7 +58,8 @@ python3 ~/.codex/llm-wiki/scripts/doctor.py --mode compiler --json
 ```
 
 完整架构与恢复边界见 [tech spec](docs/tech-spec.md) 和
-[ADR 0003](docs/adr/0003-git-only-cold-device-handoff.md)。
+[ADR 0003](docs/adr/0003-git-only-cold-device-handoff.md)、
+[ADR 0004](docs/adr/0004-separate-native-memory-and-private-vault.md)。
 
 ## 工程门禁
 

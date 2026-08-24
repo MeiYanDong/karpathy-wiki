@@ -5,12 +5,18 @@
 Make the current personal memory mechanism reproducible on another computer without keeping a
 Claude compatibility branch or placing private memories in a public repository.
 
+## Filesystem ownership
+
+`~/.codex/memories/` belongs to Codex's native memory subsystem and may have its Git baseline rebuilt
+by Codex. The llm-wiki private repository therefore lives at `~/.codex/memory-vault/`. Bootstrap
+refuses the native path instead of attaching a custom remote to a directory with another owner.
+
 ## Components and ownership
 
 | Component | Location | Durable | Owner |
 |---|---|---:|---|
 | Runtime and Skills | public `llm-wiki` | yes | pull request + CI |
-| Captures, Wiki and extensions | private `codex-memory-vault` | yes | user / active compiler |
+| Captures, Wiki and extensions | `~/.codex/memory-vault` private repo | yes | user / active compiler |
 | Compiler lease and ledger | private data repo | yes | active compiler |
 | Job state and logs | local runtime | no | current machine |
 | Search index and ranking cache | local runtime | no | each reader/compiler device |

@@ -13,7 +13,7 @@ def env_path(name: str, default: Path) -> Path:
 
 
 CODEX_HOME = env_path("CODEX_HOME", Path("~/.codex"))
-DATA_ROOT = env_path("MEMORY_DATA_ROOT", CODEX_HOME / "memories")
+DATA_ROOT = env_path("MEMORY_DATA_ROOT", CODEX_HOME / "memory-vault")
 RUNTIME_ROOT = env_path("MEMORY_RUNTIME_ROOT", CODEX_HOME / "llm-wiki")
 
 CAPTURES_DIR = DATA_ROOT / "captures"

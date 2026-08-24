@@ -20,7 +20,8 @@ def run(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProc
 
 def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None:
     codex = tmp_path / "codex"
-    data = codex / "memories"
+    data = codex / "memory-vault"
+    native_memories = codex / "memories"
     agents = tmp_path / "agents"
     inbox = codex / "llm-wiki" / "inbox"
     inbox.mkdir(parents=True)
@@ -28,6 +29,8 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
     retired = codex / "llm-wiki" / "scripts" / "restic_backup.py"
     retired.parent.mkdir(parents=True)
     retired.write_text("obsolete\n", encoding="utf-8")
+    native_memories.mkdir(parents=True)
+    (native_memories / "native-sentinel.md").write_text("Codex owns this\n", encoding="utf-8")
     data.mkdir(parents=True)
     assert run(["git", "init", "-b", "main"], cwd=data).returncode == 0
 
@@ -36,8 +39,6 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
         str(REPO_ROOT / "scripts" / "bootstrap.py"),
         "--codex-home",
         str(codex),
-        "--data-root",
-        str(data),
         "--agents-home",
         str(agents),
         "--mode",
@@ -64,6 +65,7 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
     assert (agents / "skills" / "personal-memory").is_symlink()
     assert "持久记忆协议 4.0" in (codex / "AGENTS.md").read_text(encoding="utf-8")
     assert not retired.exists()
+    assert (native_memories / "native-sentinel.md").read_text() == "Codex owns this\n"
     compiler = json.loads((data / "compiler.json").read_text(encoding="utf-8"))
     device = (codex / "llm-wiki" / "device-id").read_text(encoding="utf-8").strip()
     assert compiler["active_compiler_id"] == device
@@ -75,7 +77,7 @@ def test_bootstrap_migrates_without_deleting_legacy_data(tmp_path: Path) -> None
 
 def test_bootstrap_refuses_implicit_compiler_takeover(tmp_path: Path) -> None:
     codex = tmp_path / "codex"
-    data = codex / "memories"
+    data = codex / "memory-vault"
     agents = tmp_path / "agents"
     data.mkdir(parents=True)
     assert run(["git", "init", "-b", "main"], cwd=data).returncode == 0
@@ -99,3 +101,29 @@ def test_bootstrap_refuses_implicit_compiler_takeover(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert "explicit takeover" in result.stderr
+
+
+def test_bootstrap_refuses_codex_native_memory_directory(tmp_path: Path) -> None:
+    codex = tmp_path / "codex"
+    native_memories = codex / "memories"
+    native_memories.mkdir(parents=True)
+    assert run(["git", "init", "-b", "main"], cwd=native_memories).returncode == 0
+
+    result = run(
+        [
+            "python3",
+            str(REPO_ROOT / "scripts" / "bootstrap.py"),
+            "--codex-home",
+            str(codex),
+            "--data-root",
+            str(native_memories),
+            "--agents-home",
+            str(tmp_path / "agents"),
+            "--mode",
+            "reader",
+        ]
+    )
+
+    assert result.returncode != 0
+    assert "refusing Codex-native memory directory" in result.stderr
+    assert "memory-vault" in result.stderr
